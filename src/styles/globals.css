@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap');
 @import 'katex/dist/katex.min.css';
 
 @tailwind base;
@@ -6,50 +6,75 @@
 @tailwind utilities;
 
 @layer base {
+  /* Light mode — "Playful Rigor" palette */
   :root {
-    --background: 0 0% 98%;
-    --foreground: 220 20% 10%;
+    /* #FBFAFF → hsl(255 100% 99%) */
+    --background: 255 100% 99%;
+    /* #FFFFFF */
+    --foreground: 250 35% 15%;
+    /* surface/card #FFFFFF */
     --card: 0 0% 100%;
-    --card-foreground: 220 20% 10%;
+    --card-foreground: 250 35% 15%;
+    /* popover same as card */
     --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 10%;
-    --primary: 221 83% 53%;
+    --popover-foreground: 250 35% 15%;
+    /* elevated surface #F4F2FE */
+    --elevated: 252 90% 97%;
+    /* primary indigo #6C5CE7 → hsl(250 76% 63%) */
+    --primary: 250 76% 63%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 220 20% 10%;
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 10% 46%;
-    --accent: 220 14% 93%;
-    --accent-foreground: 220 20% 10%;
-    --destructive: 0 84.2% 60.2%;
+    /* secondary = soft tinted muted */
+    --secondary: 252 80% 96%;
+    --secondary-foreground: 250 35% 15%;
+    /* muted #E9E6F5 bg, #6B6790 fg */
+    --muted: 252 47% 93%;
+    --muted-foreground: 251 14% 50%;
+    /* accent = elevated surface */
+    --accent: 252 80% 96%;
+    --accent-foreground: 250 35% 15%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 221 83% 53%;
-    --radius: 0.75rem;
+    /* border #E9E6F5 */
+    --border: 252 47% 93%;
+    --input: 252 47% 93%;
+    /* ring = primary */
+    --ring: 250 76% 63%;
+    /* 20px cards, 12px buttons via Tailwind extension */
+    --radius: 1.25rem;
   }
 
+  /* Dark mode palette */
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
-    --radius: 0.75rem;
+    /* #13111F */
+    --background: 250 31% 10%;
+    /* #1C1930 */
+    --foreground: 252 56% 95%;
+    /* #1C1930 */
+    --card: 252 30% 15%;
+    --card-foreground: 252 56% 95%;
+    --popover: 252 30% 15%;
+    --popover-foreground: 252 56% 95%;
+    /* elevated #252041 */
+    --elevated: 251 33% 20%;
+    /* primary in dark #A66BFF → hsl(274 100% 71%) */
+    --primary: 274 100% 71%;
+    --primary-foreground: 250 31% 10%;
+    /* secondary */
+    --secondary: 251 33% 20%;
+    --secondary-foreground: 252 56% 95%;
+    /* muted #2E2A47 bg, #A7A2C4 fg */
+    --muted: 251 26% 23%;
+    --muted-foreground: 251 17% 70%;
+    /* accent = elevated */
+    --accent: 251 33% 20%;
+    --accent-foreground: 252 56% 95%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 252 56% 95%;
+    /* border #2E2A47 */
+    --border: 251 26% 23%;
+    --input: 251 26% 23%;
+    --ring: 274 100% 71%;
+    --radius: 1.25rem;
   }
 }
 
@@ -60,11 +85,135 @@
   body {
     @apply bg-background text-foreground;
     font-family: 'Inter', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+  }
+  /* Headings use Space Grotesk */
+  h1, h2, h3, h4, h5, h6,
+  .prose h1, .prose h2, .prose h3, .prose h4 {
+    font-family: 'Space Grotesk', sans-serif;
+    letter-spacing: -0.02em;
+  }
+  /* Code and pre use JetBrains Mono */
+  code, pre, kbd, samp {
+    font-family: 'JetBrains Mono', monospace;
   }
 }
 
-/* Dark mode KaTeX fix — inherit text color instead of defaulting to black */
+/* =========================================================
+   Prose overrides — body text scale + heading styles
+   ========================================================= */
+@layer components {
+  .prose {
+    font-size: 17px;
+    line-height: 1.75;
+  }
+  .prose h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2.25rem; /* 36px */
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin-top: 2.5rem;
+  }
+  .prose h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.625rem; /* 26px */
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-top: 2rem;
+  }
+  .prose h3 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.25rem; /* 20px */
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin-top: 1.5rem;
+  }
+
+  /* ---- code blocks — dark panel even in light mode ---- */
+  .prose pre {
+    background: #13111f !important;
+    border: 1px solid #2e2a47;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    overflow-x: auto;
+    position: relative;
+  }
+  .prose pre code {
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 0.875rem;
+    background: transparent !important;
+    color: #f2f0fa !important;
+    padding: 0;
+  }
+  .prose :not(pre) > code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85em;
+    background: hsl(var(--elevated));
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    padding: 0.15em 0.4em;
+    color: hsl(var(--primary));
+  }
+
+  /* ---- math card — block equations in an elevated tinted panel ---- */
+  .math-card,
+  .prose .math-display,
+  .prose .katex-display {
+    background: hsl(var(--elevated));
+    border: 1px solid hsl(var(--border));
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    margin: 1.5rem 0;
+    overflow-x: auto;
+    text-align: center;
+  }
+
+  /* ---- callout panels ---- */
+  .callout {
+    display: flex;
+    gap: 0.75rem;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--elevated));
+  }
+  .callout-tip {
+    border-left: 3px solid #22c55e;
+    background: color-mix(in srgb, #22c55e 8%, hsl(var(--card)));
+  }
+  .callout-warning {
+    border-left: 3px solid #f59e0b;
+    background: color-mix(in srgb, #f59e0b 8%, hsl(var(--card)));
+  }
+  .callout-info {
+    border-left: 3px solid hsl(var(--primary));
+    background: color-mix(in srgb, hsl(var(--primary)) 8%, hsl(var(--card)));
+  }
+
+  /* ---- topic gradient progress rail (left edge of main content) ---- */
+  .topic-progress-rail {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    border-radius: 4px;
+    background: var(--topic-color, hsl(var(--primary)));
+    transform-origin: top;
+    transition: transform 0.1s linear;
+  }
+}
+
+/* =========================================================
+   Dark mode KaTeX — keep it readable
+   ========================================================= */
 .dark .katex,
 .dark .katex-mathml {
   color: inherit;
+}
+/* Make KaTeX inline readable */
+.prose .katex {
+  font-size: 1.05em;
 }

@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import * as Dialog from '@radix-ui/react-dialog'
+import { Search, X } from 'lucide-react'
 import { search } from '@/lib/search'
 
-// Custom event name for external triggers (e.g. sidebar button)
+// Custom event name for external triggers (e.g. site-header button)
 const OPEN_SEARCH_EVENT = 'open-search'
 
 export function SearchDialog() {
@@ -29,7 +30,7 @@ export function SearchDialog() {
     return () => document.removeEventListener('keydown', handler)
   }, [])
 
-  // Listen for sidebar button trigger
+  // Listen for external trigger (site-header search button)
   useEffect(() => {
     const handler = () => setOpen(true)
     document.addEventListener(OPEN_SEARCH_EVENT, handler)
@@ -53,14 +54,19 @@ export function SearchDialog() {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
         <Dialog.Content
           className="fixed left-1/2 top-[20%] z-50 w-full max-w-lg -translate-x-1/2
-                     bg-card border border-border rounded-xl shadow-2xl outline-none"
+                     bg-card border border-border rounded-card shadow-card-hover outline-none"
           aria-describedby={undefined}
         >
           <Dialog.Title className="sr-only">Search lessons</Dialog.Title>
 
-          {/* Search input */}
+          {/* Search input row */}
           <div className="flex items-center border-b border-border px-4 py-3 gap-3">
-            <span className="text-muted-foreground">🔍</span>
+            <Search
+              size={16}
+              strokeWidth={1.75}
+              className="text-muted-foreground shrink-0"
+              aria-hidden="true"
+            />
             <input
               autoFocus
               type="text"
@@ -73,23 +79,29 @@ export function SearchDialog() {
             {query && (
               <button
                 onClick={() => setQuery('')}
-                className="text-muted-foreground hover:text-foreground text-xs"
+                aria-label="Clear search"
+                className="text-muted-foreground hover:text-foreground transition-colors p-0.5"
               >
-                ✕
+                <X size={14} strokeWidth={2} aria-hidden="true" />
               </button>
             )}
-            <kbd className="hidden sm:inline text-xs bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
+            <kbd
+              className="hidden sm:inline text-[10px] bg-muted px-1.5 py-0.5 rounded
+                         text-muted-foreground font-mono border border-border/60"
+            >
               ESC
             </kbd>
           </div>
 
-          {/* Results */}
+          {/* Results list */}
           <div className="max-h-72 overflow-y-auto py-2">
             {!query && (
               <p className="px-4 py-3 text-sm text-muted-foreground">Type to search lessons…</p>
             )}
             {query && results.length === 0 && (
-              <p className="px-4 py-3 text-sm text-muted-foreground">No results for "{query}"</p>
+              <p className="px-4 py-3 text-sm text-muted-foreground">
+                No results for &ldquo;{query}&rdquo;
+              </p>
             )}
             {results.map((r) => (
               <button

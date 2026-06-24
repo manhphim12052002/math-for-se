@@ -8,6 +8,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Space Grotesk', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
         border: 'hsl(var(--border))',
@@ -43,11 +45,32 @@ export default {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        // Topic accent colors from design-system.md
+        topic: {
+          'linear-algebra': '#6C5CE7',
+          calculus: '#FF6B6B',
+          probability: '#12B8A6',
+          'number-theory': '#F7A823',
+          'discrete-math': '#E056A8',
+          'algorithm-complexity': '#3DA5F4',
+        },
       },
       borderRadius: {
+        // card = 20px, button = 12px, pill = 999px
+        card: '20px',
+        button: '12px',
+        pill: '999px',
+        // shadcn compat
         lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        md: 'calc(var(--radius) - 4px)',
+        sm: 'calc(var(--radius) - 8px)',
+      },
+      boxShadow: {
+        // Soft low-opacity colored shadow per design-system
+        card: '0 8px 24px -8px rgba(108,92,231,0.18)',
+        'card-hover': '0 12px 32px -8px rgba(108,92,231,0.28)',
+        // Topic-tinted variants used in prev/next nav
+        'topic-sm': '0 4px 12px -4px var(--topic-color-rgb, rgba(108,92,231,0.22))',
       },
     },
   },
