@@ -127,6 +127,47 @@ Every permutation. Infeasible beyond ~12 elements.
 | 1,000 | 10 | 1,000 | 9,966 | $10^6$ | — |
 | $10^6$ | 20 | $10^6$ | $2 \times 10^7$ | $10^{12}$ | — |
 
+## Selecting Algorithms by Input-Size Constraints
+
+In competitive programming and system design, the input bound tells you which complexity
+class you can afford. The same principle applies to production: if you know your dataset
+has at most $n$ items, you can immediately rule out algorithms that are too slow.
+
+| Max $n$ | Affordable complexity | Typical algorithm choices |
+|---------|----------------------|--------------------------|
+| $n \leq 10$ | $O(n!)$ | Brute-force permutations, TSP exact |
+| $n \leq 20$ | $O(2^n)$ | Bitmask DP, all-subsets enumeration |
+| $n \leq 500$ | $O(n^3)$ | Floyd-Warshall, naive matrix multiply |
+| $n \leq 5{,}000$ | $O(n^2)$ | Bubble/insertion sort, naive string match |
+| $n \leq 10^5$ | $O(n \log n)$ | Merge sort, heap, balanced BST |
+| $n \leq 10^6$ | $O(n)$ | Single-pass scan, hash map |
+| $n \leq 10^8$ | $O(\log n)$ or $O(1)$ | Binary search, direct index |
+
+**How to use this table:** estimate your realistic input size first, then pick the
+slowest complexity class the table allows. If you're processing server logs with
+$n \approx 10^7$ events, $O(n \log n)$ works but $O(n^2)$ (one billion operations) will
+time out in seconds.
+
+$$
+\text{operations} \approx n^2 \Rightarrow 10^{10}\ \text{ops at}\ n=10^5 \approx 10{,}000\ \text{seconds}
+$$
+
+```javascript
+// Practical check: estimate ops before committing to an algorithm
+function estimateRuntime(n, complexityFn) {
+  const opsPerSecond = 1e8; // ~100M simple ops/sec for JS
+  const ops = complexityFn(n);
+  const seconds = ops / opsPerSecond;
+  return { ops, seconds: seconds.toFixed(4) };
+}
+
+console.log(estimateRuntime(1e5, n => n * Math.log2(n)));  // ~1.7M ops → fast
+console.log(estimateRuntime(1e5, n => n * n));             // ~10B ops → ~100s, too slow
+```
+
+Running the second estimate before writing your loop saves you from shipping an
+algorithm that works in tests ($n = 100$) but hangs in production ($n = 100{,}000$).
+
 ## Common Mistakes
 
 1. **Treating $O(n \log n)$ as $O(n^2)$** — it's much closer to linear in practice

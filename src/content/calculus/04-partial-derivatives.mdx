@@ -125,8 +125,80 @@ function gradientField(f, xRange, yRange, steps = 5) {
 }
 ```
 
+## From Single Variable to Multivariable: The Bridge
+
+Single-variable calculus is a special case of multivariable calculus with $n = 1$. When you wrote $f'(x) = \lim_{h \to 0}(f(x+h)-f(x))/h$, you were computing the only possible direction of change along a 1-D number line. In higher dimensions there are infinitely many directions to move from a point, which is exactly why the *gradient* (not a scalar) is needed to capture the full picture.
+
+The chain rule generalizes too: for a composition $z = f(g(x), h(x))$, the single-variable chain rule becomes the **multivariable chain rule**
+
+$$\frac{dz}{dx} = \frac{\partial f}{\partial u}\frac{du}{dx} + \frac{\partial f}{\partial v}\frac{dv}{dx}$$
+
+where $u = g(x)$, $v = h(x)$. Backpropagation in neural networks is this rule applied repeatedly through a computation graph — each layer is one application of the chain rule.
+
+The single-variable second-derivative test ($f'' > 0$ means local min) lifts to the Hessian matrix: a positive-definite $H$ at a critical point confirms a local minimum in all directions. See [Hessian and Newton's Method](/calculus/hessian-and-newtons-method) (Phase 03) for the full story.
+
+## Directional Derivatives and Why Gradient Descent Descends
+
+The directional derivative formula $D_{\hat{u}} f = \nabla f \cdot \hat{u}$ has a critical geometric consequence. By the dot-product identity:
+
+$$D_{\hat{u}} f = \|\nabla f\| \cos\theta$$
+
+where $\theta$ is the angle between $\hat{u}$ and $\nabla f$. This is maximized when $\theta = 0$ (move with the gradient) and **minimized** when $\theta = \pi$ (move *against* the gradient). The steepest descent direction is therefore $-\nabla f$ — and that is exactly the step gradient descent takes:
+
+$$w_{t+1} = w_t - \alpha \nabla L(w_t)$$
+
+No matter how many parameters the model has, this single equation ensures each step locally decreases the loss as fast as possible (for small enough $\alpha$). The directional derivative in the update direction equals $-\|\nabla L\|^2 \cos(0) = -\|\nabla L\|^2 < 0$ — always negative, always descending.
+
+For constrained optimization problems (e.g., train a model subject to a norm budget), the descent direction changes. See [Lagrange Multipliers](/calculus/lagrange-multipliers) (Phase 03) for how constraints redirect the gradient.
+
+## Lipschitz Smoothness and the Learning Rate Bound
+
+A function $f$ is **$L$-smooth** (or Lipschitz-continuous gradient) if its gradient does not change too abruptly:
+
+$$\|\nabla f(x) - \nabla f(y)\| \leq L \|x - y\| \quad \text{for all } x, y$$
+
+$L$ is the **smoothness constant** — a measure of the steepest curvature. For a quadratic $f(w) = \frac{1}{2}w^T A w$, $L$ equals the largest eigenvalue of $A$.
+
+This constant directly constrains the safe learning rate. Under $L$-smoothness, gradient descent with step size $\alpha$ is guaranteed to decrease the loss every iteration if and only if $\alpha < 2/L$:
+
+$$L(\,w_{t+1}\,) \leq L(\,w_t\,) - \alpha\!\left(1 - \frac{\alpha L}{2}\right)\|\nabla L(w_t)\|^2$$
+
+When $\alpha = 1/L$ (the optimal fixed step), the per-step decrease is at least $\frac{1}{2L}\|\nabla L\|^2$. When $\alpha \geq 2/L$, the right-hand term becomes non-negative and the loss can *increase* — this is why too-large a learning rate causes training to diverge.
+
+**Practical implication:** frameworks like Adam estimate an effective $L$ adaptively per parameter, letting you use much larger nominal learning rates safely.
+
+```javascript
+// Estimate the smoothness constant L from finite gradient differences
+// L = max over sampled pairs of ||\nabla f(x) - \nabla f(y)|| / ||x - y||
+function estimateSmoothness(gradF, dim, samples = 200, scale = 1.0) {
+  let maxRatio = 0;
+  for (let i = 0; i < samples; i++) {
+    const x = Array.from({ length: dim }, () => (Math.random() - 0.5) * scale);
+    const y = Array.from({ length: dim }, () => (Math.random() - 0.5) * scale);
+
+    const gx = gradF(x);
+    const gy = gradF(y);
+
+    // ||grad_f(x) - grad_f(y)||
+    const gradDiff = Math.sqrt(gx.reduce((s, v, i) => s + (v - gy[i]) ** 2, 0));
+    // ||x - y||
+    const pointDiff = Math.sqrt(x.reduce((s, v, i) => s + (v - y[i]) ** 2, 0));
+
+    if (pointDiff > 1e-10) maxRatio = Math.max(maxRatio, gradDiff / pointDiff);
+  }
+  return maxRatio; // estimated L
+}
+
+// Demo: f(x,y) = 5x^2 + 0.5y^2  =>  grad = [10x, y],  L = 10 (largest eigenvalue)
+function gradDemo([x, y]) { return [10 * x, y]; }
+const L = estimateSmoothness(gradDemo, 2, 500, 2.0);
+console.log(`Estimated L: ${L.toFixed(2)}`);  // → ~10.00
+console.log(`Safe learning rate α < 2/L: ${(2 / L).toFixed(3)}`); // → ~0.200
+```
+
 ## Practice
 
 1. Find $\nabla f$ for $f(x, y, z) = x^2 z + y^3 - 2xyz$. Evaluate the gradient at $(1, 1, 1)$.
 2. The loss function for linear regression is $L(w, b) = \frac{1}{n}\sum_{i=1}^n (wx_i + b - y_i)^2$. Write out $\frac{\partial L}{\partial w}$ and $\frac{\partial L}{\partial b}$.
 3. Why is gradient descent not guaranteed to find the global minimum of a non-convex function like a neural network loss landscape? What does the Hessian tell you about whether a critical point is a minimum, maximum, or saddle point?
+4. If a loss surface has smoothness constant $L = 50$, what is the maximum safe fixed learning rate? What happens at $\alpha = 0.05$?

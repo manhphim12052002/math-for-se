@@ -153,6 +153,71 @@ const avgConversions = days.reduce((a, b) => a + b, 0) / days.length;
 console.log(`Avg daily conversions: ${avgConversions.toFixed(1)}`); // ~30
 ```
 
+## Heavy Tails: When the Mean Lies
+
+The distributions above have **thin tails** — extreme values are exponentially rare, and the mean is a reliable summary. Many real systems do not behave this way. Network latency, file sizes, wealth distributions, and incident durations often follow **heavy-tailed** distributions where rare events are merely *power-law* unlikely, not exponentially unlikely. The mean is finite but may be orders of magnitude below the 99th percentile, making it nearly useless as an SLO target.
+
+### Pareto Distribution
+
+The **Pareto** distribution has survival function
+
+$$P(X > x) = \left(\frac{x_m}{x}\right)^\alpha, \quad x \geq x_m$$
+
+where $x_m$ is the minimum value and $\alpha > 0$ is the tail index. The smaller $\alpha$ is, the heavier the tail. For $\alpha \leq 1$ the mean is infinite; for $\alpha \leq 2$ the variance is infinite. Real web request sizes are well-fitted by Pareto with $\alpha \approx 1.1$–$1.5$ — meaning a small fraction of requests (large file downloads, complex queries) consume the majority of bandwidth or CPU.
+
+### Log-Normal Distribution
+
+A variable $X$ is **log-normal** if $\ln X \sim \mathcal{N}(\mu, \sigma^2)$. Its mean and variance are:
+
+$$E[X] = e^{\mu + \sigma^2/2}, \quad \text{Var}(X) = (e^{\sigma^2} - 1)e^{2\mu + \sigma^2}$$
+
+Database query durations, API response times under mixed workloads, and code build times commonly follow log-normal distributions. When $\sigma$ is large (say 1.5–2.0), the mean $e^{\mu + \sigma^2/2}$ can be 3–7$\times$ above the median $e^\mu$, while the p99 can be 10–15$\times$ above the mean.
+
+### Why the Mean Misleads for Latency SLOs
+
+Consider an API where 99% of calls complete in 10 ms but 1% take 2000 ms. The mean is roughly $(0.99 \times 10) + (0.01 \times 2000) = 29.9$ ms — a number that describes neither the typical experience nor the worst case. Under a heavy-tailed model:
+
+$$\text{p99} \gg \text{mean} \gg \text{median}$$
+
+Setting SLOs on the mean allows silent tail degradation to go undetected. SRE practice at Google, Netflix, and AWS uses **percentile-based SLOs**: p50 (median), p95, p99, and p999 (99.9th percentile). For user-facing APIs, a p999 target of 500 ms is common; for storage backends, p999 targets of 5–50 ms are typical.
+
+```javascript
+// Compute empirical percentiles from a latency sample
+function percentiles(samples, ps = [50, 90, 95, 99, 99.9]) {
+  const sorted = [...samples].sort((a, b) => a - b);
+  return Object.fromEntries(
+    ps.map(p => {
+      const idx = Math.ceil((p / 100) * sorted.length) - 1;
+      return [`p${p}`, sorted[Math.max(0, idx)]];
+    })
+  );
+}
+
+// Simulate log-normal latency: median=10ms, sigma=1.5 (heavy tail)
+function logNormalSample(mu, sigma) {
+  // Box-Muller transform for standard normal
+  const u1 = Math.random(), u2 = Math.random();
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  return Math.exp(mu + sigma * z);
+}
+
+const MU = Math.log(10);   // median = 10 ms
+const SIGMA = 1.5;
+const latencies = Array.from({ length: 100_000 }, () => logNormalSample(MU, SIGMA));
+
+const mean = latencies.reduce((a, b) => a + b, 0) / latencies.length;
+const stats = percentiles(latencies);
+
+console.log(`Mean:  ${mean.toFixed(1)} ms`);   // ~31 ms — 3× above the 10ms median
+console.log(`p50:   ${stats['p50'].toFixed(1)} ms`);   // ~10 ms
+console.log(`p99:   ${stats['p99'].toFixed(1)} ms`);   // ~300–400 ms (10× the mean!)
+console.log(`p99.9: ${stats['p99.9'].toFixed(1)} ms`); // ~800–1500 ms
+// median=10ms, mean=31ms, p99≈330ms, p999≈800ms+
+// An SLO of "mean < 50ms" passes while 1-in-1000 users waits 800ms+.
+```
+
+**Rule of thumb for latency SLOs:** always set targets on p99 or p999, not the mean. If your p99/p50 ratio exceeds 10$\times$, suspect a heavy-tailed or multimodal distribution and investigate the outlier-generating code path.
+
 ## Practice
 
 1. Your API receives 200 requests/second. Using the Poisson distribution, what is the probability of receiving 0 requests in a given 10ms window? (Hint: $\lambda = 200 \times 0.01 = 2$)
@@ -160,3 +225,5 @@ console.log(`Avg daily conversions: ${avgConversions.toFixed(1)}`); // ~30
 2. A microservice has MTBF of 720 hours (30 days). What is the probability it survives a full 30-day month without failure? What about a 7-day week?
 
 3. You observe that your request rate per second has variance = 850 while the mean is 200. Does this fit a Poisson model? What does the discrepancy suggest about your traffic pattern?
+
+4. Your monitoring shows p50 = 8 ms and p99 = 950 ms for a database query. Estimate the log-normal parameters $\mu$ and $\sigma$. Is an SLO of "mean response time under 100 ms" meaningful here? Why or why not?

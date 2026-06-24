@@ -160,8 +160,67 @@ const verified = modPow(signature, e, n); // verify with public key
 console.log(`Signature valid: ${verified === hash}`); // true
 ```
 
+## Why Textbook RSA Is Dangerous — and How Padding Fixes It
+
+Practice question 3 asked why you can't encrypt raw integers directly. Here is the full answer.
+
+**Textbook RSA** ($c = m^e \bmod n$) has three serious weaknesses:
+
+**1. Deterministic.** The same message always produces the same ciphertext. An attacker who can guess the plaintext (e.g., a credit-card number, a yes/no value, a small set of candidates) simply encrypts each guess with the public key and compares to the observed ciphertext. No key needed.
+
+**2. Malleable.** Given ciphertext $c = m^e \bmod n$, an attacker can forge $c' = c \cdot r^e \bmod n$ for any chosen $r$. When $c'$ is decrypted it yields $m \cdot r \bmod n$ — a related plaintext the attacker chose without ever knowing $m$.
+
+**3. Low-exponent / small-message attacks.** If $e = 3$ and $m$ is small enough that $m^3 < n$, then $c = m^3$ holds as a plain integer with no modular reduction. An attacker just takes the integer cube root of $c$ to recover $m$ exactly.
+
+### OAEP — Encryption Padding
+
+**OAEP (Optimal Asymmetric Encryption Padding)**, standardised in PKCS#1 v2.x and OAEP (RFC 8017), mixes the message with random bytes before applying RSA:
+
+$$m_{\text{padded}} = \text{OAEP}(m,\ r) \qquad r \leftarrow \text{random}$$
+$$c = m_{\text{padded}}^e \bmod n$$
+
+The random seed $r$ makes every encryption of the same message produce a different ciphertext, defeating chosen-plaintext attacks. OAEP also adds redundancy that makes malleability detectable.
+
+### PSS — Signature Padding
+
+**PSS (Probabilistic Signature Scheme)** does the same for signing: it salts the message hash before the modular exponentiation, producing a provably-secure signature scheme in the random oracle model. Use PSS over the older PKCS#1 v1.5 signature padding for new systems.
+
+```javascript
+// Production RSA via Node.js built-in 'crypto' module.
+// NEVER implement raw RSA; always use a vetted library.
+import { generateKeyPairSync, publicEncrypt, privateDecrypt, constants } from 'crypto';
+
+const { publicKey, privateKey } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,        // minimum for new systems; prefer 4096
+  publicExponent: 0x10001,    // 65537
+});
+
+const message = Buffer.from('secret payload');
+
+// OAEP encryption — randomised, non-malleable
+const ciphertext = publicEncrypt(
+  { key: publicKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+  message
+);
+
+const decrypted = privateDecrypt(
+  { key: privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+  ciphertext
+);
+
+console.log('Match:', decrypted.toString() === 'secret payload'); // true
+// Encrypting the same message again produces a DIFFERENT ciphertext — OAEP is randomised.
+const ciphertext2 = publicEncrypt(
+  { key: publicKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+  message
+);
+console.log('Same ciphertext?', ciphertext.equals(ciphertext2)); // false — good!
+```
+
+In practice, RSA-OAEP is only used to encrypt short secrets (e.g., a symmetric AES key). For bulk data, use AES-GCM with that key — see [Symmetric Encryption](/number-theory-cryptography/04-symmetric-encryption).
+
 ## Practice
 
 1. Using the toy parameters $p = 5, q = 11$ (so $n = 55$, $\varphi(n) = 40$), choose $e = 3$ and compute $d$. Then encrypt $m = 9$ and verify decryption gives back 9.
 2. Why must you discard $p$, $q$, and $\varphi(n)$ after key generation? What can an attacker do if they learn $\varphi(n)$?
-3. In real-world RSA, messages are never encrypted directly as integers — a padding scheme (OAEP) is applied first. Why is "textbook RSA" (no padding) dangerous even though the maths is correct?
+3. Encrypt the message $m = 2$ with the toy parameters above using $e = 3$ (so $c = 8$). Now compute $c' = 8 \cdot 2^3 \bmod 55$ and decrypt $c'$. What do you get, and why does this demonstrate malleability?

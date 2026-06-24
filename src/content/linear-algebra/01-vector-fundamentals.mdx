@@ -132,6 +132,59 @@ const normed = features.normalize();
 console.log('magnitude after normalise:', normed.magnitude()); // ≈ 1.0
 ```
 
+## Norms Beyond Euclidean
+
+The magnitude formula you learned above — $\|\mathbf{v}\|_2 = \sqrt{\sum v_i^2}$ — is the **L2 norm**, one member of a family called **Lp norms**:
+
+$$\|\mathbf{v}\|_p = \left(\sum_{i=1}^{n} |v_i|^p\right)^{1/p}$$
+
+The three you'll encounter most in ML and systems work:
+
+| Norm | Formula | Geometric shape (unit ball) | When to use |
+|------|---------|-----------------------------|-------------|
+| **L1** | $\lVert\mathbf{v}\rVert_1 = \sum \lvert v_i \rvert$ | Diamond (taxicab distance) | Promotes sparsity — most weights go to zero |
+| **L2** | $\lVert\mathbf{v}\rVert_2 = \sqrt{\sum v_i^2}$ | Sphere (Euclidean distance) | Smooth penalties, stable gradients |
+| **L∞** | $\lVert\mathbf{v}\rVert_\infty = \max_i \lvert v_i \rvert$ | Hypercube (Chebyshev distance) | Worst-case error bounds, game AI |
+
+For matrices, the **Frobenius norm** generalises L2 to 2D arrays:
+
+$$\|A\|_F = \sqrt{\sum_{i,j} a_{ij}^2}$$
+
+It is equivalent to treating the matrix as a flattened vector and applying L2 — common in regularising neural network weight matrices.
+
+**Why this matters for ML — Lasso vs Ridge:**
+Regularisation adds a norm penalty to a loss function to prevent overfitting. The choice of norm has dramatic consequences:
+
+- **Ridge (L2):** $\text{loss} + \lambda\|\mathbf{w}\|_2^2$ — penalises large weights uniformly; all weights shrink smoothly but rarely reach zero. Yields dense models.
+- **Lasso (L1):** $\text{loss} + \lambda\|\mathbf{w}\|_1$ — the L1 ball's corners align with axes, so the optimum often lands exactly on a corner where many weights are zero. Automatically performs **feature selection**.
+
+Elastic Net combines both: $\lambda_1\|\mathbf{w}\|_1 + \lambda_2\|\mathbf{w}\|_2^2$.
+
+```js
+// Compute L1, L2, L-inf norms for a vector
+function norms(v) {
+  const l1   = v.reduce((s, x) => s + Math.abs(x), 0);
+  const l2   = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+  const linf = Math.max(...v.map(Math.abs));
+  return { l1, l2, linf };
+}
+
+// Frobenius norm for a matrix (flatten → L2)
+function frobenius(A) {
+  return Math.sqrt(A.flat().reduce((s, x) => s + x * x, 0));
+}
+
+const w = [0.5, -1.2, 0.0, 2.1, -0.3];
+console.log(norms(w));
+// { l1: 4.1, l2: ~2.47, linf: 2.1 }
+
+// L1 promotes sparsity: after soft-thresholding (Lasso), small weights → 0
+const lambda = 0.3;
+const lasso = w.map(wi => Math.sign(wi) * Math.max(Math.abs(wi) - lambda, 0));
+console.log('After L1 shrinkage:', lasso.map(v => +v.toFixed(2)));
+// [ 0.2, -0.9, 0, 1.8, 0 ]  ← third and fifth weights zeroed
+```
+
 ## Practice
 
 1. Given $\mathbf{u} = (2, -1, 3)$ and $\mathbf{v} = (-1, 4, 0)$, compute $2\mathbf{u} - \mathbf{v}$.

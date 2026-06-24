@@ -145,8 +145,59 @@ console.log(isPrime(97));     // true
 console.log(sieve(30));       // [2,3,5,7,11,13,17,19,23,29]
 ```
 
+## Extended Euclidean Algorithm and Modular Inverses
+
+The basic Euclidean algorithm gives you $\gcd(a, b)$, but you often need more: given $a$ and modulus $m$ with $\gcd(a, m) = 1$, find $a^{-1} \bmod m$ — the value $x$ such that $a \cdot x \equiv 1 \pmod{m}$. This is exactly what RSA key generation requires (computing the private exponent $d$ from $e$ and $\varphi(n)$).
+
+**Bézout's identity** guarantees that integers $x, y$ exist with:
+
+$$a \cdot x + m \cdot y = \gcd(a, m)$$
+
+If $\gcd(a, m) = 1$, then $a \cdot x \equiv 1 \pmod{m}$, so $x$ is the modular inverse.
+
+The **Extended Euclidean Algorithm** computes $\gcd(a, b)$ and the coefficients $x, y$ simultaneously by back-substituting through the remainder sequence:
+
+$$\gcd(35, 15):$$
+$$35 = 2 \times 15 + 5 \Rightarrow 5 = 35 - 2 \times 15$$
+$$15 = 3 \times 5 + 0 \Rightarrow \gcd = 5$$
+
+For an inverse example, $\gcd(3, 11)$:
+$$11 = 3 \times 3 + 2 \Rightarrow 2 = 11 - 3 \times 3$$
+$$3 = 1 \times 2 + 1 \Rightarrow 1 = 3 - 1 \times 2 = 3 - 1 \times (11 - 3 \times 3) = 4 \times 3 - 1 \times 11$$
+
+So $4 \times 3 \equiv 1 \pmod{11}$, giving $3^{-1} \equiv 4 \pmod{11}$.
+
+```javascript
+// Extended Euclidean Algorithm — returns { gcd, x, y } where a*x + b*y = gcd
+function extGcd(a, b) {
+  if (b === 0n) return { gcd: a, x: 1n, y: 0n };
+  const sub = extGcd(b, a % b);
+  return {
+    gcd: sub.gcd,
+    x: sub.y,
+    y: sub.x - (a / b) * sub.y,
+  };
+}
+
+// Modular inverse of a mod m (requires gcd(a,m) = 1)
+function modInverse(a, m) {
+  const { gcd, x } = extGcd(((a % m) + m) % m, m);
+  if (gcd !== 1n) throw new Error(`${a} has no inverse mod ${m}`);
+  return ((x % m) + m) % m;
+}
+
+console.log(modInverse(3n, 11n));    // 4n  (3 * 4 = 12 ≡ 1 mod 11)
+console.log(modInverse(17n, 3120n)); // RSA example: private exp d for e=17, φ=3120
+// Verify: 17n * d ≡ 1 (mod 3120n)
+const d = modInverse(17n, 3120n);
+console.log((17n * d) % 3120n);     // 1n
+```
+
+**Why this ordering matters:** the lesson on [RSA Public Key Cryptography](/number-theory-cryptography/05-rsa-public-key-crypto) shows $d \equiv e^{-1} \pmod{\varphi(n)}$ — that computation is `modInverse(e, phi)` using exactly this algorithm.
+
 ## Practice
 
 1. Use the Euclidean algorithm (by hand) to find $\gcd(144, 89)$.
 2. Are 35 and 64 coprime? Show your reasoning using GCD.
 3. Two background jobs run every 6 seconds and every 10 seconds. After how many seconds do they next fire simultaneously? Use the LCM formula.
+4. Use the extended Euclidean algorithm to find $7^{-1} \bmod 26$. Verify your answer by checking $7 \times x \equiv 1 \pmod{26}$.

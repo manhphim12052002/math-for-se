@@ -112,6 +112,63 @@ const transform = matMul(scale, rotate); // S · R
 console.log('Combined transform matrix:', transform.map(r => r.map(v => +v.toFixed(3))));
 ```
 
+## Efficiency, Variants & the Transpose in Applications
+
+**Cache blocking (tiling).** The naive triple loop `i→j→p` is cache-hostile: column accesses to `B[p][j]` stride through memory. **Cache blocking** reorders computation into small tiles ($b \times b$) that fit in L1/L2 cache, dramatically improving memory throughput. BLAS (Basic Linear Algebra Subprograms) libraries like OpenBLAS and MKL implement this at assembly level — they typically run 10–100× faster than naive loops for large matrices.
+
+**Sparse matrices.** When most entries are zero (adjacency matrices, finite-element stiffness matrices, NLP sparse attention), storing all $mn$ values wastes memory and time. Sparse formats like **CSR** (Compressed Sparse Row) store only non-zero entries. Sparse-dense matrix multiplication (SpMM) skips zero rows/columns, making graph algorithms and sparse transformers practical.
+
+**GPU / batched GEMM.** Deep learning frameworks exploit GPU parallelism via **batched GEMM** (General Matrix Multiply). A mini-batch of $B$ inputs is stacked into a 3-D tensor and all $B$ matrix products execute simultaneously on thousands of CUDA cores. cuBLAS and cuDNN tune tile sizes, warp scheduling, and register usage to saturate memory bandwidth.
+
+**Transpose in applications — why $A^T A$ appears everywhere.**
+
+$$\underbrace{A^T A}_{\text{Gram matrix}} \text{ is always square and symmetric}$$
+
+Two places you'll see it constantly:
+
+- **Normal equations** (least-squares): minimising $\|A\mathbf{x} - \mathbf{b}\|_2^2$ yields $(A^T A)\mathbf{x} = A^T\mathbf{b}$.
+- **Covariance matrix**: if $A$'s rows are zero-mean data points, $\frac{1}{n}A^T A$ is the sample covariance; its eigenvectors are the **principal components** (PCA).
+
+```js
+// Demonstrate: A^T A is symmetric and appears in the normal equations
+
+function transpose(A) {
+  return A[0].map((_, j) => A.map(row => row[j]));
+}
+
+function matMul(A, B) {
+  const m = A.length, k = A[0].length, n = B[0].length;
+  const C = Array.from({ length: m }, () => new Array(n).fill(0));
+  for (let i = 0; i < m; i++)
+    for (let p = 0; p < k; p++)
+      for (let j = 0; j < n; j++)
+        C[i][j] += A[i][p] * B[p][j];
+  return C;
+}
+
+// Data matrix: 3 samples, 2 features
+const A = [[1, 2], [3, 4], [5, 6]];
+const At = transpose(A);      // 2×3
+const AtA = matMul(At, A);    // 2×2  — Gram / covariance matrix
+
+console.log('A^T A:', AtA);
+// [[35, 44], [44, 56]]  — symmetric: AtA[0][1] === AtA[1][0]
+
+// Normal equations: find x minimising ||Ax - b||^2
+// (A^T A)x = A^T b
+const b = [1, 2, 3];
+const Atb = At.map(row => row.reduce((s, v, i) => s + v * b[i], 0));
+console.log('A^T b:', Atb); // [22, 28]
+// Solve 2×2 system AtA * x = Atb ...
+const [[a, bv], [c, d]] = AtA;
+const det = a * d - bv * c;            // 35*56 - 44*44 = 24
+const x = [
+  ( d * Atb[0] - bv * Atb[1]) / det,  //  (56*22 - 44*28)/24 = 0
+  (-c * Atb[0] +  a * Atb[1]) / det,  // (-44*22 + 35*28)/24 = 0.5
+];
+console.log('Least-squares solution x:', x); // [0, 0.5]
+```
+
 ## Practice
 
 1. Compute $\begin{bmatrix}2 & 1\\0 & 3\end{bmatrix}\begin{bmatrix}1 & 4\\2 & -1\end{bmatrix}$. Then compute the product in reverse order. Are they equal?

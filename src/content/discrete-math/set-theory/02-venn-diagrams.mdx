@@ -89,6 +89,62 @@ console.log('Both:', both);          // [3, 4]
 console.log('Admins only:', onlyB);  // [5]
 ```
 
+## Inclusion-Exclusion Principle
+
+When you naively add counts across overlapping sets, you double-count the overlap.
+Inclusion-Exclusion is the systematic fix — it appears everywhere from deduplicating
+analytics events to measuring test coverage across feature flags.
+
+**Two-set formula:**
+
+$$
+|A \cup B| = |A| + |B| - |A \cap B|
+$$
+
+**Three-set formula** (subtract pairwise overlaps, add back the triple overlap):
+
+$$
+|A \cup B \cup C| = |A| + |B| + |C| - |A \cap B| - |A \cap C| - |B \cap C| + |A \cap B \cap C|
+$$
+
+**Engineering example — coverage metrics:** you run three test suites: unit tests cover 400
+lines, integration tests cover 300 lines, E2E tests cover 200 lines. Naively summing gives
+900, but many lines are covered by multiple suites. Inclusion-Exclusion gives the true count:
+
+$$
+|\text{covered}| = 400 + 300 + 200 - |\text{unit} \cap \text{int}| - |\text{unit} \cap \text{e2e}| - |\text{int} \cap \text{e2e}| + |\text{all three}|
+$$
+
+```javascript
+// Inclusion-Exclusion for three sets (passed as arrays)
+function unionSize(A, B, C) {
+  const sA = new Set(A), sB = new Set(B), sC = new Set(C);
+
+  const inter = (s1, s2) => [...s1].filter(x => s2.has(x));
+
+  const AB = inter(sA, sB);
+  const AC = inter(sA, sC);
+  const BC = inter(sB, sC);
+  const ABC = inter(new Set(AB), sC);
+
+  return A.length + B.length + C.length
+       - AB.length - AC.length - BC.length
+       + ABC.length;
+}
+
+const unit = [1, 2, 3, 4, 5];
+const integration = [3, 4, 5, 6, 7];
+const e2e = [5, 6, 7, 8];
+
+console.log(unionSize(unit, integration, e2e));
+// 5 + 5 + 4 - 3 - 1 - 3 + 1 = 8
+// Covered lines: {1,2,3,4,5,6,7,8}
+```
+
+The general form for $n$ sets alternates signs: add singletons, subtract pairs, add triples, etc.
+This pattern also underpins the **sieve of Eratosthenes** (counting primes) and database
+query planning (estimating result sizes across multiple indexes).
+
 ## Key Insights
 
 - Venn diagrams are most useful for 2-3 sets; beyond that, use other representations

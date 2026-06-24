@@ -198,8 +198,64 @@ const txs = ['tx1', 'tx2', 'tx3', 'tx4'];
 console.log('Merkle root:', merkleRoot(txs));
 ```
 
+## Key Derivation Functions — Turning Passwords into Keys
+
+Practice question 1 asked why SHA-256 is wrong for passwords. Here is the full answer, and what to use instead.
+
+**The problem with fast hashes for passwords.** SHA-256 is designed to be fast — a modern GPU can compute billions of SHA-256 hashes per second. If your database leaks and an attacker gets the hash `SHA256("hunter2")`, they can test every password in a large dictionary in seconds. SHA-256 is the wrong tool because its speed is a liability.
+
+**A Key Derivation Function (KDF)** is specifically designed to be slow and memory-intensive, making brute-force attacks expensive even with dedicated hardware.
+
+| KDF | Work factor | Memory hard | Recommended use |
+|-----|------------|-------------|-----------------|
+| PBKDF2 | iterations (e.g. 600 000) | No | Legacy; FIPS-compliant environments |
+| bcrypt | cost factor (e.g. 12) | Mild | Wide ecosystem support |
+| scrypt | N, r, p parameters | Yes | Better GPU resistance than bcrypt |
+| **Argon2id** | time + memory cost | Yes | **Best choice for new systems** (RFC 9106) |
+
+All four KDFs also require a **per-user random salt** stored alongside the hash. Without a salt, an attacker can precompute a rainbow table — one hash lookup per candidate password across all users at once.
+
+$$\text{hash} = \text{KDF}(\text{password},\ \text{salt},\ \text{cost\_params})$$
+
+Changing the cost parameters (e.g., doubling Argon2 memory) lets you re-hash passwords on next login as hardware improves, without invalidating existing stored hashes.
+
+```javascript
+// Node.js 22+ has built-in Argon2id via 'crypto'.
+// For older Node / other runtimes, use the 'argon2' npm package (libsodium-backed).
+// This snippet uses Node's scrypt for broad compatibility — prefer Argon2id in production.
+import { randomBytes, scrypt, timingSafeEqual } from 'crypto';
+import { promisify } from 'util';
+
+const scryptAsync = promisify(scrypt);
+
+// Cost parameters — increase N to make brute-force slower; benchmark on your hardware.
+const SCRYPT_N = 2 ** 15; // CPU/memory cost (32 768); OWASP recommends ≥ 2^14
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const KEY_LEN  = 64;
+
+async function hashPassword(password) {
+  const salt = randomBytes(16).toString('hex'); // 128-bit random salt
+  const hash = await scryptAsync(password, salt, KEY_LEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: 64 * 1024 * 1024 });
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt}$${hash.toString('hex')}`;
+}
+
+async function verifyPassword(password, stored) {
+  const [, N, r, p, salt, storedHex] = stored.split('$');
+  const hash = await scryptAsync(password, salt, KEY_LEN, { N: +N, r: +r, p: +p, maxmem: 64 * 1024 * 1024 });
+  return timingSafeEqual(hash, Buffer.from(storedHex, 'hex')); // constant-time compare
+}
+
+const stored = await hashPassword('hunter2');
+console.log('Match:', await verifyPassword('hunter2', stored)); // true
+console.log('Wrong:', await verifyPassword('wrong!', stored));  // false
+```
+
+For production Node.js, use the [`argon2`](https://www.npmjs.com/package/argon2) npm package, which wraps the reference Argon2id implementation. Never roll your own KDF.
+
 ## Practice
 
 1. Why is it dangerous to use SHA-256 directly to store user passwords, even though SHA-256 is a strong cryptographic hash?
 2. A colleague claims they can verify file integrity by comparing MD5 checksums. What is the security concern, and what should they use instead?
 3. A Merkle tree has 1,000,000 transactions. How many hashes does a Merkle proof require to prove that a specific transaction is included? Why is this useful for lightweight clients (like mobile wallets)?
+4. An application uses PBKDF2 with 100 000 iterations. A year later, hardware speeds double. What change to the stored hash format is needed to allow the cost factor to be updated on next login, without forcing all users to reset their passwords?

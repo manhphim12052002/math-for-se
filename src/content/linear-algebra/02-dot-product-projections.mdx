@@ -126,6 +126,68 @@ const brightness = Math.max(0, dot(lightDir, surfaceNormal));
 console.log('Surface brightness:', brightness.toFixed(3)); // 0.800
 ```
 
+## Projection onto a Subspace & Orthogonal Complement
+
+Projecting onto a single vector (covered above) generalises naturally to projecting onto an entire **subspace** — the span of multiple basis vectors. This is the foundation of least-squares regression.
+
+Given a subspace spanned by the columns of a matrix $A$ (an $m \times n$ matrix with $m > n$), the **orthogonal projection** of a vector $\mathbf{b}$ onto the column space of $A$ is:
+
+$$\hat{\mathbf{b}} = A(A^T A)^{-1} A^T \mathbf{b}$$
+
+The matrix $P = A(A^T A)^{-1} A^T$ is the **projection matrix** (also called the hat matrix in statistics). It is idempotent: $P^2 = P$ — projecting twice gives the same result as projecting once.
+
+**The residual** $\mathbf{e} = \mathbf{b} - \hat{\mathbf{b}}$ is the component of $\mathbf{b}$ that lies in the **orthogonal complement** of $A$'s column space — the set of all vectors perpendicular to every column of $A$. This residual is exactly what least-squares regression minimises.
+
+Two key facts:
+- $A^T \mathbf{e} = \mathbf{0}$ — the residual is orthogonal to every column of $A$ (this is the normal equation).
+- The projected point $\hat{\mathbf{b}}$ is the **closest point** in the column space to $\mathbf{b}$ — closest in Euclidean distance.
+
+$$\text{Orthogonal decomposition: } \mathbf{b} = \underbrace{A(A^T A)^{-1}A^T \mathbf{b}}_{\hat{\mathbf{b}} \in \text{col}(A)} + \underbrace{(\mathbf{b} - \hat{\mathbf{b}})}_{\mathbf{e} \perp \text{col}(A)}$$
+
+This decomposition is why [least-squares regression](/linear-algebra/matrices/10-least-squares-regression) finds the best-fit line: it projects the observed response vector $\mathbf{y}$ onto the column space of the design matrix $X$, and the residual $\mathbf{e} = \mathbf{y} - \hat{\mathbf{y}}$ is the part of $\mathbf{y}$ that the model cannot explain.
+
+```js
+// Orthogonal projection of vector b onto the column space of matrix A
+// A is m×n (m rows, n cols); b is length-m
+function projectOntoColumnSpace(A, b) {
+  // Compute A^T A  (n×n)
+  const n = A[0].length, m = A.length;
+  const AtA = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j) =>
+      A.reduce((s, row) => s + row[i] * row[j], 0)
+    )
+  );
+  // Compute A^T b  (length n)
+  const Atb = Array.from({ length: n }, (_, i) =>
+    A.reduce((s, row, r) => s + row[i] * b[r], 0)
+  );
+  // Solve (A^T A) c = A^T b  via simple 2×2 inverse (demo: assumes n=2)
+  const [[a, bv], [c, d]] = AtA;
+  const det = a * d - bv * c;
+  const c0 = ( d * Atb[0] - bv * Atb[1]) / det;
+  const c1 = (-c * Atb[0] +  a * Atb[1]) / det;
+  // Projection = A * [c0, c1]
+  const bHat = A.map(row => row[0] * c0 + row[1] * c1);
+  const residual = b.map((bi, i) => bi - bHat[i]);
+  return { bHat, residual };
+}
+
+// Fit a line y = c0 + c1*x through 3 collinear-ish points
+// Design matrix A: each row is [1, x_i], x values: 1, 2, 3
+const A = [[1, 1], [1, 2], [1, 3]];
+const y = [1, 2, 4]; // y=3 would be perfectly linear; y=4 causes a residual
+
+const { bHat, residual } = projectOntoColumnSpace(A, y);
+console.log('Fitted values:', bHat.map(v => +v.toFixed(3)));
+// A^T A = [[3,6],[6,14]], A^T y = [7, 17]
+// det = 3*14 - 6*6 = 6;  c0 = (14*7 - 6*17)/6 = (98-102)/6 ≈ -0.667
+// c1 = (-6*7 + 3*17)/6 = (-42+51)/6 = 1.5
+// fitted: [-0.667+1.5, -0.667+3, -0.667+4.5] ≈ [0.833, 2.333, 3.833]
+console.log('Residuals:', residual.map(v => +v.toFixed(3)));
+// residuals: [1-0.833, 2-2.333, 4-3.833] ≈ [0.167, -0.333, 0.167]
+// Residuals ⊥ columns of A: A^T * residual ≈ [0, 0]
+```
+
 ## Practice
 
 1. Compute $\mathbf{a} \cdot \mathbf{b}$ for $\mathbf{a} = (1, 2, 3)$ and $\mathbf{b} = (4, -5, 6)$. Are they orthogonal?

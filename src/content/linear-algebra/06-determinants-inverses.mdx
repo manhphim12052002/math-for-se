@@ -157,6 +157,62 @@ try {
 }
 ```
 
+## When Does $A\mathbf{x} = \mathbf{b}$ Have a Solution?
+
+Understanding the structure of a linear system is more useful than blindly running elimination. The answer depends on two quantities: the **determinant** (zero or not) and the **rank** of $A$.
+
+The **rank** of $A$ is the number of linearly independent rows (equivalently, columns). For an $n \times n$ matrix:
+
+$$\text{rank}(A) = n \iff \det(A) \neq 0 \iff A\mathbf{x} = \mathbf{b} \text{ has a unique solution for every } \mathbf{b}$$
+
+When $\det(A) = 0$, the matrix is **singular** and rank $< n$. Two further cases arise depending on whether $\mathbf{b}$ is in the column space of $A$:
+
+| Condition | Geometric meaning | Solutions |
+|-----------|-------------------|-----------|
+| $\det(A) \neq 0$ | $A$ maps $\mathbb{R}^n$ onto $\mathbb{R}^n$ (bijection) | **Exactly one** — use $\mathbf{x} = A^{-1}\mathbf{b}$ |
+| $\det(A) = 0$, $\mathbf{b} \in \text{col}(A)$ | $A$ collapses space; $\mathbf{b}$ lands in the image | **Infinitely many** — one particular solution plus any null-space vector |
+| $\det(A) = 0$, $\mathbf{b} \notin \text{col}(A)$ | $A$ collapses space; $\mathbf{b}$ is unreachable | **No solution** — system is inconsistent |
+
+The **null space** (kernel) of $A$ is the set $\{\mathbf{x} : A\mathbf{x} = \mathbf{0}\}$. When $\det(A) \neq 0$ the null space contains only $\mathbf{0}$. When $\det(A) = 0$ the null space has dimension $n - \text{rank}(A) \geq 1$ — that dimension is the **degree of freedom** in the infinite solution family.
+
+The **Rank–Nullity theorem** formalises this:
+
+$$\text{rank}(A) + \text{nullity}(A) = n$$
+
+**Engineering examples:**
+
+- **Circuit analysis** ($A$ = node-voltage matrix): a floating node (no ground reference) makes one row linearly dependent — $\det = 0$, infinitely many voltage solutions until a reference is fixed.
+- **Under-determined system** (more unknowns than equations, e.g. $m < n$): rank $\leq m < n$ → infinitely many solutions. Regularisation (L1/L2) picks the one with smallest norm.
+- **Over-determined system** ($m > n$, e.g. more data than parameters): generally $\mathbf{b} \notin \text{col}(A)$ → no exact solution. Least-squares finds the closest approximation.
+
+```js
+// Classify a 2×2 linear system without fully solving it
+function classifySystem(A, b) {
+  const det = A[0][0] * A[1][1] - A[0][1] * A[1][0];
+
+  if (Math.abs(det) > 1e-10) {
+    return 'unique solution';
+  }
+  // Singular: check if b is in the column space
+  // For 2×2: cols are [A[0][0],A[1][0]] and [A[0][1],A[1][1]]
+  // b is in col(A) iff [A|b] has rank 1 (same as A's rank)
+  // Quick check: augmented det = det([col0, b])
+  const augDet = A[0][0] * b[1] - A[1][0] * b[0];
+  return Math.abs(augDet) < 1e-10
+    ? 'infinitely many solutions (b in column space)'
+    : 'no solution (b not in column space)';
+}
+
+console.log(classifySystem([[2, 1], [1, 3]], [5, 10]));
+// → 'unique solution'          (det = 5)
+
+console.log(classifySystem([[1, 2], [2, 4]], [3, 6]));
+// → 'infinitely many solutions' (det = 0, b = 3*col0)
+
+console.log(classifySystem([[1, 2], [2, 4]], [3, 7]));
+// → 'no solution'              (det = 0, b not reachable)
+```
+
 ## Practice
 
 1. Compute $\det\begin{bmatrix}3 & 1\\2 & 4\end{bmatrix}$ and find the inverse if it exists.

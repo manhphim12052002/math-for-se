@@ -103,6 +103,61 @@ function hasDuplicate(arr) {
 2. **Ignoring the constant in practice** — $O(n)$ with $c = 10^6$ can be slower than $O(n^2)$ with $c = 1$ for small $n$
 3. **Measuring wall-clock time** — that's benchmarking, not complexity analysis
 
+## Complete Asymptotic Notation — Ω, Θ, o, ω
+
+{/* CANONICAL ASYMPTOTICS LESSON: all site cross-links to asymptotic notation point here */}
+
+Big-O is one of five related notations. Engineers use all five in code reviews and algorithm
+analysis once you move past introductory material.
+
+| Notation | Name | Meaning | Analogy |
+|----------|------|---------|---------|
+| $O(g)$ | Big-O | Upper bound: $f$ grows **at most** as fast as $g$ | "no worse than" |
+| $\Omega(g)$ | Big-Omega | Lower bound: $f$ grows **at least** as fast as $g$ | "no better than" |
+| $\Theta(g)$ | Big-Theta | Tight bound: $f$ and $g$ grow at the **same rate** | "exactly" |
+| $o(g)$ | Little-o | Strict upper: $f$ grows **strictly slower** than $g$ | "definitely better" |
+| $\omega(g)$ | Little-omega | Strict lower: $f$ grows **strictly faster** than $g$ | "definitely worse" |
+
+**Formal definitions** (for all $n$ beyond some $n_0$, with positive constants $c$, $c_1$, $c_2$):
+
+$$
+\begin{aligned}
+f = O(g) &\iff \exists\, c,\, n_0 : f(n) \leq c \cdot g(n) \\
+f = \Omega(g) &\iff \exists\, c,\, n_0 : f(n) \geq c \cdot g(n) \\
+f = \Theta(g) &\iff \exists\, c_1, c_2,\, n_0 : c_1 \cdot g(n) \leq f(n) \leq c_2 \cdot g(n) \\
+f = o(g) &\iff \lim_{n \to \infty} \frac{f(n)}{g(n)} = 0 \\
+f = \omega(g) &\iff \lim_{n \to \infty} \frac{f(n)}{g(n)} = \infty
+\end{aligned}
+$$
+
+**Why this matters in practice:** when an interviewer or reviewer says "prove your algorithm
+is optimal," they need a **lower bound** ($\Omega$). Comparison-based sorting is $\Omega(n \log n)$
+— no comparison sort can beat it. Θ is what you want to claim: "this runs in exactly
+$\Theta(n \log n)$, tight on both sides."
+
+```javascript
+// Illustrating tight vs loose bounds on a concrete function
+// f(n) = 3n² + 5n
+
+// O(n²)  — true upper bound (tight)
+// O(n³)  — also true, but loose (wastes information)
+// Θ(n²)  — tight bound: grows exactly quadratically
+// Ω(n²)  — true lower bound (tight)
+// Ω(n)   — also true lower bound, but loose
+
+// Quick check: if f(n) = Θ(g(n)), then f = O(g) AND f = Ω(g)
+function isTheta(n) {
+  return 3 * n * n + 5 * n;  // Θ(n²): dominated by n² term
+}
+
+console.log(isTheta(100));   // 30500
+console.log(isTheta(1000));  // 3005000  (≈ 100× — confirms quadratic growth)
+```
+
+**Common pattern:** in the "Common Mistakes" section above, the note about confusing $O$ with $\Theta$
+is exactly this distinction — `findMax` is $O(n)$ and also $\Theta(n)$, but saying $O(n^3)$ is
+technically correct yet useless.
+
 ## Practice
 
 What is the Big-O complexity of this function?
