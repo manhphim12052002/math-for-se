@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import mdx from '@mdx-js/rollup'
+import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import remarkFrontmatter from 'remark-frontmatter'
@@ -12,7 +13,7 @@ export default defineConfig({
     mdx({
       jsxImportSource: 'react',
       providerImportSource: '@mdx-js/react',
-      remarkPlugins: [remarkFrontmatter, remarkMdxFrontmatter, remarkMath],
+      remarkPlugins: [remarkFrontmatter, remarkMdxFrontmatter, remarkGfm, remarkMath],
       rehypePlugins: [rehypeKatex],
     }),
     react(),
