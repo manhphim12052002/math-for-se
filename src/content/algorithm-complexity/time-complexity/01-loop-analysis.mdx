@@ -1,0 +1,140 @@
+---
+title: "Loop Analysis"
+description: "Counting operations in loops to determine time complexity — nested doesn't always mean O(n²)"
+topic: "algorithm-complexity"
+subtopic: "time-complexity"
+order: 1
+difficulty: "beginner"
+prerequisites: ["big-o/01-big-o-notation", "big-o/02-common-complexities"]
+estimatedMinutes: 15
+tags: ["time-complexity", "loops", "analysis", "big-o"]
+hook: "Nested loops don't always mean O(n²) — it depends on what controls each loop"
+applicationAreas: ["code review", "performance optimization", "algorithm analysis", "interview preparation"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Loop analysis is the most common complexity calculation in practice.
+Get it wrong in a code review and you ship O(n²) code that works fine in staging
+(1,000 rows) then melts down in production (1,000,000 rows).
+
+## Single Loops
+
+A single loop over $n$ elements is $O(n)$:
+
+<FunctionPlotter
+  client:visible
+  title="Loop Iterations: linear vs halving"
+  functions={[
+    { expression: "a * x", label: "O(n) loop", color: "#6366f1" },
+    { expression: "Math.log2(x + 1)", label: "O(log n) halving", color: "#10b981" }
+  ]}
+  parameters={[
+    { name: "a", min: 1, max: 5, default: 1, step: 0.5 }
+  ]}
+  xRange={[0, 20]}
+  yRange={[0, 25]}
+/>
+
+```javascript
+// O(n) — iterates n times
+for (let i = 0; i < n; i++) {
+  process(arr[i]);  // O(1) work per iteration
+}
+```
+
+If the loop variable multiplies or divides (instead of incrementing), it's $O(\log n)$:
+
+```javascript
+// O(log n) — i doubles each iteration → log₂(n) iterations
+for (let i = 1; i < n; i *= 2) {
+  process(i);
+}
+```
+
+## Nested Loops — Dependent Bounds
+
+When inner loop bound depends on outer loop variable, count total iterations:
+
+```javascript
+// How many times does inner body execute?
+for (let i = 0; i < n; i++) {          // n iterations
+  for (let j = 0; j < i; j++) {        // 0,1,2,...,n-1 iterations
+    process(i, j);
+  }
+}
+// Total = 0 + 1 + 2 + ... + (n-1) = n(n-1)/2 = O(n²)
+```
+
+## Nested Loops — Independent Bounds
+
+When loops have independent bounds $n$ and $m$:
+
+```javascript
+// O(n·m) — not necessarily O(n²)
+for (let i = 0; i < n; i++) {    // n iterations
+  for (let j = 0; j < m; j++) {  // m iterations
+    match(rows[i], cols[j]);
+  }
+}
+// If m is fixed (e.g., 26 letters), this is O(n)!
+```
+
+## Early Exit Changes Worst-Case
+
+```javascript
+// Worst case O(n²), but often much faster
+function findPair(arr, target) {
+  for (let i = 0; i < arr.length; i++) {
+    for (let j = i + 1; j < arr.length; j++) {
+      if (arr[i] + arr[j] === target) return [i, j];  // early exit
+    }
+  }
+  return null;
+}
+// Big-O = worst case = O(n²). Average case < O(n²), but we quote worst case.
+```
+
+## Sequential vs Nested
+
+```javascript
+// Sequential loops: O(n) + O(n) = O(n), not O(n²)
+for (let i = 0; i < n; i++) doA(i);  // O(n)
+for (let i = 0; i < n; i++) doB(i);  // O(n)
+// Total: O(n) — add, don't multiply
+
+// Nested loops: O(n) × O(n) = O(n²)
+for (let i = 0; i < n; i++)           // O(n)
+  for (let j = 0; j < n; j++) doC();  // O(n) × O(n) = O(n²)
+```
+
+## Loop Analysis Cheatsheet
+
+| Pattern | Complexity |
+|---------|-----------|
+| `for i in range(n)` | $O(n)$ |
+| `for i in range(n): for j in range(n)` | $O(n^2)$ |
+| `for i in range(n): for j in range(i)` | $O(n^2)$ |
+| `i *= 2` or `i //= 2` | $O(\log n)$ |
+| `for i in range(n): i *= 2` inner | $O(n \log n)$ |
+
+## Common Mistakes
+
+1. **Counting nesting depth not iterations** — 3 nested loops over $n, m, k$ is $O(nmk)$, which may be fine if $m$ and $k$ are small constants
+2. **Ignoring early exits** — always analyze worst case for Big-O
+3. **Forgetting hidden loops** — `Array.includes()`, `String.indexOf()`, `JSON.stringify()` all contain loops
+
+## Practice
+
+What is the time complexity?
+
+```javascript
+for (let i = 0; i < n; i++) {
+  for (let j = 1; j < n; j *= 2) {
+    console.log(i, j);
+  }
+}
+```

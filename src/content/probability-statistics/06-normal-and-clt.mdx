@@ -1,0 +1,170 @@
+---
+title: "Normal Distribution & CLT"
+description: "The bell curve, Z-scores, and the Central Limit Theorem — why averages are normally distributed and how to use that fact"
+topic: "probability-statistics"
+subtopic: "distributions"
+order: 6
+difficulty: "intermediate"
+prerequisites: ["04-expected-value-variance", "05-distributions-overview"]
+estimatedMinutes: 25
+tags: ["normal-distribution", "CLT", "statistics", "bell-curve", "sampling"]
+hook: "The Central Limit Theorem is why so many real-world metrics are normally distributed"
+applicationAreas: ["performance benchmarking", "A/B testing", "quality control", "sampling"]
+draft: false
+---
+
+import { ProbabilityDistribution } from '@/components/visualizations';
+
+## Why Engineers Care
+
+The normal distribution is everywhere in engineering metrics — not by coincidence, but because of the Central Limit Theorem (CLT). When you average many independent measurements (latency samples, throughput readings, user session lengths), the average is approximately normal regardless of the underlying distribution. This is what makes statistical A/B testing valid, what justifies using Z-scores to detect anomalies, and what underpins control charts in quality engineering. Understanding the CLT is understanding *why* statistical inference works.
+
+## Normal Distribution Properties
+
+A random variable $X \sim \mathcal{N}(\mu, \sigma^2)$ has probability density:
+
+$$f(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)$$
+
+Key properties:
+- **Symmetric** around the mean $\mu$
+- **Mean = Median = Mode** = $\mu$
+- Fully characterized by just two parameters: mean $\mu$ and variance $\sigma^2$
+- Tails extend to $\pm\infty$ but probability mass falls off very quickly
+- **Stable under addition:** if $X \sim \mathcal{N}(\mu_1, \sigma_1^2)$ and $Y \sim \mathcal{N}(\mu_2, \sigma_2^2)$ are independent, then $X + Y \sim \mathcal{N}(\mu_1 + \mu_2, \sigma_1^2 + \sigma_2^2)$
+
+The **standard normal** $Z \sim \mathcal{N}(0, 1)$ is the reference distribution. All normal probabilities reduce to lookups on the standard normal CDF $\Phi(z)$.
+
+<ProbabilityDistribution
+  client:visible
+  title="Interactive Normal: explore the 68-95-99.7 rule"
+/>
+
+## Z-Scores and Standardization
+
+The **Z-score** converts any normal observation to standard units:
+
+$$z = \frac{x - \mu}{\sigma}$$
+
+It answers: "How many standard deviations is this observation from the mean?" Z-scores are the basis for anomaly detection. A latency reading 3 standard deviations above the mean is unusual enough to warrant investigation ($P(Z > 3) \approx 0.0013$).
+
+**Standardizing a dataset** (subtracting mean, dividing by std dev) is a preprocessing step in nearly every ML pipeline — it ensures features with different scales contribute equally to distance-based models.
+
+To find probabilities, use the CDF $\Phi(z) = P(Z \leq z)$:
+
+$$P(a \leq X \leq b) = \Phi\!\left(\frac{b-\mu}{\sigma}\right) - \Phi\!\left(\frac{a-\mu}{\sigma}\right)$$
+
+## The Central Limit Theorem
+
+**CLT:** Let $X_1, X_2, \ldots, X_n$ be i.i.d. random variables with mean $\mu$ and variance $\sigma^2$. The sample mean $\bar{X}_n = \frac{1}{n}\sum_{i=1}^n X_i$ satisfies:
+
+$$\frac{\bar{X}_n - \mu}{\sigma / \sqrt{n}} \xrightarrow{d} \mathcal{N}(0, 1) \quad \text{as } n \to \infty$$
+
+In plain terms: **the average of many i.i.d. samples is approximately normal**, with mean $\mu$ and standard error $\frac{\sigma}{\sqrt{n}}$.
+
+This is remarkable because it applies regardless of the original distribution — whether your latencies are exponential, uniform, or bimodal, if you average enough of them, the averages are normal.
+
+**Standard error** $= \sigma/\sqrt{n}$ tells you the precision of your sample mean. To halve the standard error, you need 4× the samples. This is the fundamental trade-off in benchmarking and A/B testing: more samples → more precision, but with diminishing returns.
+
+## The 68-95-99.7 Rule
+
+For any $\mathcal{N}(\mu, \sigma^2)$:
+
+| Range | Probability |
+|---|---|
+| $\mu \pm 1\sigma$ | 68.27% |
+| $\mu \pm 2\sigma$ | 95.45% |
+| $\mu \pm 3\sigma$ | 99.73% |
+| $\mu \pm 4\sigma$ | 99.994% |
+
+This rule is why:
+- **p95 ≈ μ + 1.645σ** and **p99 ≈ μ + 2.326σ** for normal data
+- "Six sigma" quality means fewer than 3.4 defects per million (±6σ)
+- Z-score anomaly detection at threshold 3 triggers on ~0.3% of normal data
+
+## Code: CLT Simulation in JS
+
+```javascript
+// Demonstrate the Central Limit Theorem:
+// Averages of samples from ANY distribution converge to Normal
+
+// Sample from various non-normal distributions
+const distributions = {
+  // Exponential(1): heavily right-skewed
+  exponential: () => -Math.log(Math.random()),
+
+  // Uniform(0, 1): flat, rectangular
+  uniform: () => Math.random(),
+
+  // Bimodal: mix of two spikes
+  bimodal: () => Math.random() < 0.5 ? 0.2 + Math.random() * 0.1
+                                      : 0.8 + Math.random() * 0.1,
+};
+
+function sampleMean(dist, sampleSize) {
+  let sum = 0;
+  for (let i = 0; i < sampleSize; i++) sum += dist();
+  return sum / sampleSize;
+}
+
+function cltDemo(distName, dist, sampleSize, numTrials = 5000) {
+  // Collect many sample means
+  const means = Array.from({ length: numTrials }, () =>
+    sampleMean(dist, sampleSize)
+  );
+
+  // Compute statistics of the sample means
+  const grandMean = means.reduce((a, b) => a + b, 0) / numTrials;
+  const variance = means.reduce((s, x) => s + (x - grandMean) ** 2, 0) / numTrials;
+  const stdErr = Math.sqrt(variance);
+
+  // Test normality: check that ~68% of means fall within 1 std error of grand mean
+  const within1SE = means.filter(m => Math.abs(m - grandMean) <= stdErr).length / numTrials;
+
+  console.log(`\n${distName} distribution, n=${sampleSize}:`);
+  console.log(`  Sample mean of means: ${grandMean.toFixed(4)}`);
+  console.log(`  Std error: ${stdErr.toFixed(4)}`);
+  console.log(`  % within 1 SE: ${(within1SE * 100).toFixed(1)}% (expect ~68%)`);
+}
+
+// With small n=2, distributions still look non-normal
+cltDemo('Exponential', distributions.exponential, 2);
+cltDemo('Bimodal',     distributions.bimodal,     2);
+
+// With n=30, CLT kicks in — all converge toward Normal
+cltDemo('Exponential', distributions.exponential, 30);
+cltDemo('Uniform',     distributions.uniform,     30);
+cltDemo('Bimodal',     distributions.bimodal,     30);
+
+// Practical: estimate confidence interval for a benchmark
+function benchmarkCI(samples, confidenceLevel = 0.95) {
+  const n = samples.length;
+  const mean = samples.reduce((a, b) => a + b, 0) / n;
+  const variance = samples.reduce((s, x) => s + (x - mean) ** 2, 0) / (n - 1);
+  const se = Math.sqrt(variance / n);
+
+  // Z-score for confidence level (1.96 for 95%)
+  const zScores = { 0.90: 1.645, 0.95: 1.960, 0.99: 2.576 };
+  const z = zScores[confidenceLevel] ?? 1.96;
+
+  return {
+    mean: mean.toFixed(2),
+    ci: `[${(mean - z * se).toFixed(2)}, ${(mean + z * se).toFixed(2)}]`,
+    marginOfError: (z * se).toFixed(2),
+  };
+}
+
+// Simulate 100 latency measurements
+const latencies = Array.from({ length: 100 }, () =>
+  50 + (-Math.log(Math.random())) * 20  // Exponential noise around 50ms
+);
+console.log('\nBenchmark 95% CI:', benchmarkCI(latencies));
+// e.g. { mean: '69.8', ci: '[64.1, 75.5]', marginOfError: '5.7' }
+```
+
+## Practice
+
+1. A benchmark records 64 latency samples with sample mean 80ms and sample standard deviation 40ms. What is the 95% confidence interval for the true mean latency? (Use $z_{0.975} = 1.96$.)
+
+2. Your A/B test measures conversion rates from two groups of 1000 users each. The difference in conversion rates is 1.2 percentage points with a standard error of 0.6 percentage points. What is the Z-score? Is this result statistically significant at the 95% level?
+
+3. You're averaging latency samples from an exponential distribution (highly skewed). How large does your sample size need to be before the CLT approximation becomes reliable enough to use normal-based confidence intervals? What would you look for to verify this empirically?

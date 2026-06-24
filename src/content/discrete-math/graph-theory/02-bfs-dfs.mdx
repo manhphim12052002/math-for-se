@@ -1,0 +1,145 @@
+---
+title: "BFS & DFS"
+description: "Breadth-first and depth-first traversal — the two fundamental ways to explore a graph"
+topic: "discrete-math"
+subtopic: "graph-theory"
+order: 2
+difficulty: "beginner"
+prerequisites: ["graph-theory/01-graphs-basics"]
+estimatedMinutes: 18
+tags: ["graph-theory", "traversal", "BFS", "DFS", "algorithms"]
+hook: "Web crawlers use BFS; maze solvers and compilers use DFS"
+applicationAreas: ["web crawling", "pathfinding", "topological sort", "cycle detection", "compiler dependency resolution"]
+draft: false
+---
+
+import { ForceDirectedGraph } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every graph problem involves traversal. BFS finds the **shortest path** (in unweighted graphs).
+DFS finds **connected components**, detects **cycles**, and powers **topological sort** in build systems.
+Knowing when to use each is a core algorithm skill.
+
+## Breadth-First Search (BFS)
+
+Explore layer by layer using a **queue** (FIFO). Visits all vertices at distance $d$ before any at distance $d+1$.
+
+**Time:** $O(V + E)$ — visits every vertex and edge once.
+
+<ForceDirectedGraph
+  client:visible
+  title="BFS Traversal Order (highlighted path)"
+  nodes={[
+    { id: "0", label: "0", group: 0 },
+    { id: "1", label: "1", group: 1 },
+    { id: "2", label: "2", group: 1 },
+    { id: "3", label: "3", group: 2 },
+    { id: "4", label: "4", group: 2 }
+  ]}
+  edges={[
+    { source: "0", target: "1" },
+    { source: "0", target: "2" },
+    { source: "1", target: "3" },
+    { source: "2", target: "4" },
+    { source: "3", target: "4" }
+  ]}
+  directed={true}
+  highlightPath={["0", "1", "2", "3", "4"]}
+/>
+
+```javascript
+function bfs(graph, start) {
+  const visited = new Set([start]);
+  const queue = [start];
+  const order = [];
+
+  while (queue.length > 0) {
+    const node = queue.shift();     // dequeue from front
+    order.push(node);
+
+    for (const neighbor of graph[node] || []) {
+      if (!visited.has(neighbor)) {
+        visited.add(neighbor);
+        queue.push(neighbor);       // enqueue at back
+      }
+    }
+  }
+  return order;
+}
+
+// Graph: 0→[1,2], 1→[3], 2→[3]
+// bfs(graph, 0) → [0, 1, 2, 3]  (level order)
+```
+
+## Depth-First Search (DFS)
+
+Go as deep as possible before backtracking using a **stack** (or recursion).
+
+**Time:** $O(V + E)$
+
+```javascript
+function dfs(graph, start, visited = new Set()) {
+  visited.add(start);
+  const order = [start];
+
+  for (const neighbor of graph[start] || []) {
+    if (!visited.has(neighbor)) {
+      order.push(...dfs(graph, neighbor, visited));
+    }
+  }
+  return order;
+}
+
+// dfs(graph, 0) → [0, 1, 3, 2]  (goes deep first)
+```
+
+## BFS vs DFS Decision Guide
+
+| Use Case | Algorithm | Why |
+|----------|-----------|-----|
+| Shortest path (unweighted) | BFS | Explores by distance |
+| Detect cycle | DFS | Tracks back-edges |
+| Topological sort | DFS | Post-order gives reverse topo order |
+| Connected components | Either | Mark all reachable nodes |
+| Find any path | DFS | Less memory for deep graphs |
+| Level-order tree traversal | BFS | Natural layer-by-layer |
+
+## Shortest Path with BFS
+
+```javascript
+function shortestPath(graph, start, end) {
+  const prev = { [start]: null };
+  const queue = [start];
+
+  while (queue.length > 0) {
+    const node = queue.shift();
+    if (node === end) break;
+
+    for (const neighbor of graph[node] || []) {
+      if (!(neighbor in prev)) {
+        prev[neighbor] = node;
+        queue.push(neighbor);
+      }
+    }
+  }
+
+  // Reconstruct path
+  const path = [];
+  for (let cur = end; cur !== null; cur = prev[cur]) path.unshift(cur);
+  return path[0] === start ? path : null;  // null if unreachable
+}
+```
+
+## Common Mistakes
+
+1. **Forgetting the visited set** — infinite loop on cycles
+2. **Using recursion for BFS** — BFS is iterative by nature; use an explicit queue
+3. **DFS vs BFS for shortest path** — DFS does NOT guarantee shortest path in unweighted graphs
+
+## Practice
+
+Trace BFS on this graph starting from node `A`:
+Edges: `A–B, A–C, B–D, C–D, D–E`
+
+What is the BFS visit order? What is the shortest path from `A` to `E`?

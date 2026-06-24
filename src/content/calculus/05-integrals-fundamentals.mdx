@@ -1,0 +1,145 @@
+---
+title: "Integrals Fundamentals"
+description: "Integrals as accumulated sums — powering physics simulation, probability distributions, and rendering"
+topic: "calculus"
+subtopic: "integrals"
+order: 5
+difficulty: "beginner"
+prerequisites: ["01-limits-and-continuity", "02-derivatives-fundamentals"]
+estimatedMinutes: 20
+tags: ["integrals", "integration", "calculus", "area-under-curve"]
+hook: "Computing area under a curve, finding total bytes transferred, or rendering soft shadows all use integrals"
+applicationAreas: ["physics simulation", "probability distributions", "rendering/shaders", "signal processing"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+An integral is accumulated change. Network throughput over time → total bytes transferred is an integral. A probability density function (PDF) integrated over a range gives the probability of landing in that range — every ML model with a probabilistic output uses this. Physics engines integrate acceleration to get velocity, and velocity to get position. Rendering algorithms like path tracing compute soft shadows and global illumination by integrating light contributions over a hemisphere. Audio processing integrates frequency-domain data to reconstruct time-domain signals. Integrals are everywhere you need a total from a rate.
+
+## Riemann Sum Intuition
+
+An integral approximates the area under a curve by slicing it into thin rectangles and summing their areas.
+
+Divide the interval $[a, b]$ into $n$ equal strips of width $\Delta x = \frac{b-a}{n}$. The area of the $i$-th rectangle is $f(x_i) \cdot \Delta x$. The Riemann sum is:
+
+$$\sum_{i=1}^{n} f(x_i) \Delta x$$
+
+As $n \to \infty$ and $\Delta x \to 0$, this sum becomes the exact area — the definite integral:
+
+$$\int_a^b f(x)\, dx = \lim_{n \to \infty} \sum_{i=1}^{n} f(x_i) \Delta x$$
+
+This limit-of-sums definition directly explains why numerical integration works: use a large enough $n$ and the approximation is indistinguishable from exact.
+
+<FunctionPlotter
+  client:visible
+  title="Area under x² — the integral from 0 to a"
+  functions={[
+    { expression: "x * x", label: "f(x) = x²", color: "#6366f1" }
+  ]}
+  xRange={[0, 5]}
+  yRange={[-1, 16]}
+/>
+
+## Definite vs Indefinite Integrals
+
+**Indefinite integral** — a family of antiderivatives, result is a function:
+
+$$\int f(x)\, dx = F(x) + C$$
+
+where $F'(x) = f(x)$ and $C$ is an arbitrary constant.
+
+**Definite integral** — a specific number, the net signed area between $f(x)$ and the x-axis from $a$ to $b$:
+
+$$\int_a^b f(x)\, dx = F(b) - F(a)$$
+
+**Example:** $\int_0^3 x^2\, dx$. Antiderivative: $F(x) = \frac{x^3}{3}$.
+
+$$\int_0^3 x^2\, dx = \frac{3^3}{3} - \frac{0^3}{3} = 9 - 0 = 9$$
+
+## Fundamental Theorem of Calculus
+
+The FTC is the key insight connecting derivatives and integrals — they are inverse operations.
+
+**Part 1:** If $F(x) = \int_a^x f(t)\, dt$, then $F'(x) = f(x)$.
+
+Differentiation undoes integration.
+
+**Part 2:** $\int_a^b f(x)\, dx = F(b) - F(a)$, where $F' = f$.
+
+Integration undoes differentiation.
+
+This means: if you know how to differentiate, you can integrate by finding the antiderivative. The derivative rules run in reverse:
+
+| Integral | Result |
+|----------|--------|
+| $\int x^n\, dx$ | $\frac{x^{n+1}}{n+1} + C$ |
+| $\int e^x\, dx$ | $e^x + C$ |
+| $\int \frac{1}{x}\, dx$ | $\ln\|x\| + C$ |
+| $\int \sin x\, dx$ | $-\cos x + C$ |
+| $\int \cos x\, dx$ | $\sin x + C$ |
+
+## Integration Rules
+
+**Sum rule:** $\int [f(x) + g(x)]\, dx = \int f(x)\, dx + \int g(x)\, dx$
+
+**Constant multiple:** $\int c \cdot f(x)\, dx = c \int f(x)\, dx$
+
+**Substitution (u-sub):** For $\int f(g(x)) g'(x)\, dx$, let $u = g(x)$, $du = g'(x)\, dx$:
+
+$$\int f(g(x)) g'(x)\, dx = \int f(u)\, du$$
+
+**Example:** $\int 2x \cdot e^{x^2}\, dx$ — let $u = x^2$, $du = 2x\, dx$:
+
+$$\int e^u\, du = e^u + C = e^{x^2} + C$$
+
+## Code: Riemann Sum in JavaScript
+
+```javascript
+// Left Riemann sum approximation
+function riemannSum(f, a, b, n = 1000) {
+  const dx = (b - a) / n;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const x = a + i * dx;
+    sum += f(x) * dx;
+  }
+  return sum;
+}
+
+// Test: integral of x^2 from 0 to 3 should be 9
+console.log(riemannSum(x => x ** 2, 0, 3));        // ≈ 8.985 (left sum underestimates)
+console.log(riemannSum(x => x ** 2, 0, 3, 10000)); // ≈ 8.9985 (more slices → closer to 9)
+
+// Midpoint rule (more accurate than left/right Riemann)
+function midpointRule(f, a, b, n = 1000) {
+  const dx = (b - a) / n;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const xMid = a + (i + 0.5) * dx;
+    sum += f(xMid) * dx;
+  }
+  return sum;
+}
+
+console.log(midpointRule(x => x ** 2, 0, 3)); // ≈ 9.0000 (midpoint is O(dx^2) accurate)
+
+// Practical: total bytes transferred given bandwidth rate function
+// bandwidth(t) = 100 + 50*sin(t) MB/s, compute total MB over 10 seconds
+const bandwidth = t => 100 + 50 * Math.sin(t);
+const totalMB = midpointRule(bandwidth, 0, 10, 10000);
+console.log(`Total transferred: ${totalMB.toFixed(2)} MB`); // ≈ 974.56 MB
+
+// CDF from PDF: P(0 <= X <= 1) for standard normal approx
+const normalPDF = x => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+const prob = midpointRule(normalPDF, 0, 1, 10000);
+console.log(`P(0 <= X <= 1) ≈ ${prob.toFixed(4)}`); // ≈ 0.3413
+```
+
+## Practice
+
+1. Evaluate $\int_1^4 (3x^2 - 2x + 1)\, dx$ using the power rule and the Fundamental Theorem of Calculus.
+2. A server's request rate is $r(t) = 50e^{-0.1t}$ requests/second. Write the integral expression for total requests handled from $t=0$ to $t=20$ seconds, then evaluate it.
+3. Why does the midpoint Riemann sum converge faster than the left or right Riemann sum for smooth functions? (Hint: think about how the error cancels at the midpoint.)

@@ -1,0 +1,151 @@
+---
+title: "Memory Analysis"
+description: "Stack frames, heap allocation, and auxiliary space — why your recursive function crashes"
+topic: "algorithm-complexity"
+subtopic: "space-complexity"
+order: 1
+difficulty: "beginner"
+prerequisites: ["big-o/01-big-o-notation", "time-complexity/02-recursion-analysis"]
+estimatedMinutes: 15
+tags: ["space-complexity", "memory", "stack", "heap", "recursion"]
+hook: "Why does a recursive Fibonacci with n=10000 throw StackOverflow but a loop doesn't?"
+applicationAreas: ["memory optimization", "embedded systems", "large-scale data processing", "debugging stack overflows"]
+draft: false
+---
+
+import { TreeLayout } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Time complexity gets most attention, but space matters too: a mobile app with $O(n^2)$
+memory crashes on large inputs; a server with unbounded recursion depth causes StackOverflow
+in production. Space complexity analysis prevents both.
+
+## Stack vs Heap
+
+| | Stack | Heap |
+|---|---|---|
+| What lives here | Function call frames, local variables | Objects, arrays, dynamic allocations |
+| Size | Fixed, small (~1–8MB) | Large (~GBs) |
+| Allocation | Automatic (push/pop) | Manual / GC managed |
+| Access | $O(1)$, cache-friendly | $O(1)$ but slower |
+
+**Each function call** pushes a frame onto the stack. Deep recursion = deep stack.
+
+## Measuring Space Complexity
+
+**Auxiliary space:** extra space beyond the input itself.
+**Total space:** auxiliary + input space.
+
+We usually report **auxiliary space** (what the algorithm adds).
+
+```javascript
+// O(1) auxiliary space — only a few variables
+function sumArray(arr) {
+  let total = 0;            // one variable
+  for (const x of arr) total += x;
+  return total;
+}
+
+// O(n) auxiliary space — new array proportional to input
+function doubled(arr) {
+  return arr.map(x => x * 2);  // new array of length n
+}
+```
+
+## Recursion and Stack Depth
+
+Each recursive call uses one stack frame. Recursion depth = stack space.
+
+<TreeLayout
+  client:visible
+  title="Call Stack: recursive factorial(4)"
+  data={{
+    name: "f(4)",
+    children: [
+      {
+        name: "f(3)",
+        children: [
+          {
+            name: "f(2)",
+            children: [
+              { name: "f(1)", children: [{ name: "f(0)=1" }] }
+            ]
+          }
+        ]
+      }
+    ]
+  }}
+  height={300}
+  orientation="vertical"
+/>
+
+```javascript
+// O(n) stack space — n frames deep for input n
+function factorial(n) {
+  if (n <= 1) return 1;
+  return n * factorial(n - 1);  // pushes n frames
+}
+
+// O(1) stack space — iterative version
+function factorialIter(n) {
+  let result = 1;
+  for (let i = 2; i <= n; i++) result *= i;
+  return result;
+}
+```
+
+**StackOverflow** occurs when recursion depth exceeds the stack limit (typically ~10,000–20,000 frames in JS/Python).
+
+## Tail Call Optimization
+
+Some runtimes optimize **tail-recursive** functions to use $O(1)$ stack space:
+
+```javascript
+// Tail-recursive: recursive call is the LAST operation
+function factTail(n, acc = 1) {
+  if (n <= 1) return acc;
+  return factTail(n - 1, n * acc);  // tail call
+}
+// V8 (Node.js) does NOT optimize this in practice — use iteration instead
+```
+
+**Practical rule:** if deep recursion is needed in JavaScript/Python, convert to iteration.
+
+## Common Data Structure Costs
+
+| Structure | Space |
+|-----------|-------|
+| Array of $n$ elements | $O(n)$ |
+| Hash map with $n$ entries | $O(n)$ |
+| Recursion depth $d$ | $O(d)$ |
+| Adjacency list graph $(V, E)$ | $O(V + E)$ |
+| $n \times n$ matrix | $O(n^2)$ |
+
+## Common Mistakes
+
+1. **Forgetting recursion stack space** — a "simple" recursive function may use $O(n)$ space
+2. **Counting input in auxiliary space** — auxiliary space excludes the input; $O(1)$ auxiliary is possible even with large input
+3. **Assuming GC collects immediately** — in long-running loops, old objects may not be GC'd immediately, increasing peak memory
+
+## Practice
+
+Compare the space complexity of these two implementations:
+
+```javascript
+// Version A
+function reverseA(arr) {
+  return arr.slice().reverse();
+}
+
+// Version B
+function reverseB(arr) {
+  let lo = 0, hi = arr.length - 1;
+  while (lo < hi) {
+    [arr[lo], arr[hi]] = [arr[hi], arr[lo]];
+    lo++; hi--;
+  }
+}
+```
+
+What is the auxiliary space of each? Which would you choose if memory is constrained?

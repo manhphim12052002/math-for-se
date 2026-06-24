@@ -1,0 +1,13 @@
+title: Calculus
+description: Derivatives and integrals for optimization, backpropagation, and physics simulations
+icon: "📈"
+order: 4
+color: "#ef4444"
+estimatedHours: 16
+subtopics:
+  - slug: derivatives
+    title: Derivatives
+    conceptCount: 4
+  - slug: integrals
+    title: Integrals
+    conceptCount: 3

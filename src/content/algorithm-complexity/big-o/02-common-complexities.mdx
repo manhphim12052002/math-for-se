@@ -1,0 +1,143 @@
+---
+title: "Common Complexity Classes"
+description: "O(1) through O(n!) — the complexity classes every engineer must recognize on sight"
+topic: "algorithm-complexity"
+subtopic: "big-o"
+order: 2
+difficulty: "beginner"
+prerequisites: ["big-o/01-big-o-notation"]
+estimatedMinutes: 18
+tags: ["big-o", "complexity", "O(n)", "O(log n)", "O(n²)"]
+hook: "Know O(1) from O(n!) and you can estimate any algorithm's scalability"
+applicationAreas: ["algorithm selection", "performance optimization", "scalability planning", "system design"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+At 1 million records, an $O(n \log n)$ sort takes milliseconds; an $O(n^2)$ sort takes minutes.
+Recognizing complexity classes lets you predict whether code will scale before you ship it.
+
+## The Complexity Hierarchy
+
+From fastest to slowest growth:
+
+$$
+O(1) < O(\log n) < O(\sqrt{n}) < O(n) < O(n \log n) < O(n^2) < O(2^n) < O(n!)
+$$
+
+<FunctionPlotter
+  client:visible
+  title="Complexity Hierarchy: O(1) to O(2ⁿ)"
+  functions={[
+    { expression: "1", label: "O(1)", color: "#10b981" },
+    { expression: "Math.log2(x + 1)", label: "O(log n)", color: "#6366f1" },
+    { expression: "a * x", label: "O(n)", color: "#3b82f6" },
+    { expression: "x * Math.log2(x + 1)", label: "O(n log n)", color: "#f59e0b" },
+    { expression: "x * x", label: "O(n²)", color: "#ef4444" }
+  ]}
+  parameters={[
+    { name: "a", min: 1, max: 5, default: 1, step: 0.5 }
+  ]}
+  xRange={[0, 10]}
+  yRange={[0, 50]}
+/>
+
+## Class-by-Class Breakdown
+
+### $O(1)$ — Constant
+
+Time does not depend on input size.
+
+```javascript
+const map = new Map([['a', 1], ['b', 2]]);
+map.get('a');       // O(1) — hash lookup
+arr[5];             // O(1) — index access
+```
+
+**Examples:** hash map lookup, array index, stack push/pop.
+
+### $O(\log n)$ — Logarithmic
+
+Input is halved each step. Doubling $n$ adds only one step.
+
+```javascript
+function binarySearch(arr, target) {
+  let lo = 0, hi = arr.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid] === target) return mid;
+    arr[mid] < target ? (lo = mid + 1) : (hi = mid - 1);
+  }
+  return -1;
+}
+```
+
+**Examples:** binary search, balanced BST operations, heap operations.
+
+### $O(n)$ — Linear
+
+One pass through the data.
+
+```javascript
+const sum = arr.reduce((a, b) => a + b, 0);  // O(n)
+```
+
+**Examples:** linear search, array traversal, single-pass string processing.
+
+### $O(n \log n)$ — Linearithmic
+
+The best possible for comparison-based sorting.
+
+**Examples:** merge sort, quicksort (average), heapsort, `Array.sort()`.
+
+### $O(n^2)$ — Quadratic
+
+Nested loops over the same input.
+
+```javascript
+// Bubble sort — O(n²)
+for (let i = 0; i < n; i++)
+  for (let j = 0; j < n - i - 1; j++)
+    if (arr[j] > arr[j+1]) [arr[j], arr[j+1]] = [arr[j+1], arr[j]];
+```
+
+**Examples:** bubble sort, insertion sort, naive string matching, checking all pairs.
+
+### $O(2^n)$ — Exponential
+
+Every element doubles the work. Infeasible beyond ~30 elements.
+
+**Examples:** recursive Fibonacci (naive), generating all subsets, brute-force TSP.
+
+### $O(n!)$ — Factorial
+
+Every permutation. Infeasible beyond ~12 elements.
+
+**Examples:** generating all permutations, brute-force travelling salesman.
+
+## Growth at Scale
+
+| $n$ | $O(\log n)$ | $O(n)$ | $O(n \log n)$ | $O(n^2)$ | $O(2^n)$ |
+|-----|-------------|--------|---------------|----------|----------|
+| 10 | 3 | 10 | 33 | 100 | 1,024 |
+| 100 | 7 | 100 | 664 | 10,000 | $10^{30}$ |
+| 1,000 | 10 | 1,000 | 9,966 | $10^6$ | — |
+| $10^6$ | 20 | $10^6$ | $2 \times 10^7$ | $10^{12}$ | — |
+
+## Common Mistakes
+
+1. **Treating $O(n \log n)$ as $O(n^2)$** — it's much closer to linear in practice
+2. **Missing amortized complexity** — `Array.push()` is $O(1)$ amortized, not $O(n)$
+3. **Ignoring input constraints** — $O(n^2)$ is fine if $n \leq 1000$
+
+## Practice
+
+Match each operation to its complexity class:
+
+1. `Array.indexOf(x)` on an unsorted array
+2. `Object[key]` property lookup
+3. Merge sort
+4. Generating all subsets of a set

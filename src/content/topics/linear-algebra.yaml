@@ -1,0 +1,13 @@
+title: Linear Algebra
+description: Vectors, matrices, and transformations powering ML, graphics, and data science
+icon: "📐"
+order: 3
+color: "#10b981"
+estimatedHours: 14
+subtopics:
+  - slug: vectors
+    title: Vectors
+    conceptCount: 3
+  - slug: matrices
+    title: Matrices
+    conceptCount: 4

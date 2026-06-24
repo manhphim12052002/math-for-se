@@ -1,0 +1,164 @@
+---
+title: "Determinants & Inverses"
+description: "Determinants as area/volume scaling factors, matrix invertibility, Gaussian elimination, and solving linear systems"
+topic: "linear-algebra"
+subtopic: "matrices"
+order: 6
+difficulty: "intermediate"
+prerequisites: ["linear-algebra/04-matrix-basics", "linear-algebra/05-matrix-multiplication"]
+estimatedMinutes: 25
+tags: ["determinants", "matrix-inverse", "linear-algebra", "linear-systems"]
+hook: "A zero determinant means your matrix is uninvertible — your linear system has no unique solution"
+applicationAreas: ["solving linear systems", "computer vision homography", "physics", "cryptography"]
+draft: false
+---
+
+import { MatrixTransformer } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Camera calibration in computer vision computes a homography matrix — if its determinant is zero, the mapping is degenerate and the algorithm fails. Solving $A\mathbf{x} = \mathbf{b}$ (a system of linear equations for circuit analysis, least-squares fitting, physics simulation) requires $A$ to be invertible, which requires a non-zero determinant. Cryptographic schemes like Hill cipher use modular matrix inverses. Whenever you solve a system of equations in code, you're implicitly relying on these concepts.
+
+## Determinant as Area/Volume Scaling
+
+The **determinant** of a square matrix $A$, written $\det(A)$ or $|A|$, measures how the transformation scales areas (2D) or volumes (3D).
+
+For a $2 \times 2$ matrix:
+
+$$\det\begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc$$
+
+Geometrically: if columns $\mathbf{u}$ and $\mathbf{v}$ form a parallelogram, $|\det(A)|$ is the area of that parallelogram after applying the transformation.
+
+- $|\det(A)| > 1$: transformation expands area
+- $|\det(A)| = 1$: area-preserving (rotations have $\det = 1$)
+- $|\det(A)| < 1$: transformation shrinks area
+- $\det(A) = 0$: transformation collapses space to lower dimension — **not invertible**
+- $\det(A) < 0$: transformation flips orientation
+
+<MatrixTransformer
+  client:visible
+  title="Determinant = Area Scale Factor"
+/>
+
+## Computing 2×2 and 3×3 Determinants
+
+**2×2:**
+
+$$\det\begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc$$
+
+**3×3 (cofactor expansion along first row):**
+
+$$\det\begin{bmatrix} a & b & c \\ d & e & f \\ g & h & i \end{bmatrix} = a(ei - fh) - b(di - fg) + c(dh - eg)$$
+
+Key property: $\det(AB) = \det(A)\det(B)$. Swapping two rows negates the determinant. Multiplying a row by $k$ multiplies $\det$ by $k$.
+
+## Inverse Existence Condition
+
+The **inverse** $A^{-1}$ satisfies $AA^{-1} = A^{-1}A = I$.
+
+$A^{-1}$ exists **if and only if** $\det(A) \neq 0$.
+
+For 2×2:
+
+$$A^{-1} = \frac{1}{ad - bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}$$
+
+The fraction blows up when $ad - bc = 0$ — confirming that zero-determinant matrices have no inverse. Such matrices are called **singular**.
+
+Properties: $(AB)^{-1} = B^{-1}A^{-1}$, $(A^T)^{-1} = (A^{-1})^T$.
+
+## Gaussian Elimination
+
+**Gaussian elimination** solves $A\mathbf{x} = \mathbf{b}$ by reducing the augmented matrix $[A \mid \mathbf{b}]$ to row echelon form using three elementary row operations:
+
+1. Swap two rows
+2. Multiply a row by a non-zero scalar
+3. Add a multiple of one row to another
+
+These operations don't change the solution. Once in echelon form, back-substitution yields $\mathbf{x}$.
+
+If the reduced matrix has a row of the form $[0 \; 0 \; \cdots \; 0 \mid c]$ with $c \neq 0$, the system is **inconsistent** (no solution). If a free variable exists, there are **infinitely many solutions** — both conditions signal $\det(A) = 0$.
+
+## Code Example
+
+```javascript
+// Determinant, inverse, and Gaussian elimination to solve Ax = b
+
+function det2x2([[a, b], [c, d]]) {
+  return a * d - b * c;
+}
+
+function det3x3([[a, b, c], [d, e, f], [g, h, i]]) {
+  return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+}
+
+function inverse2x2(A) {
+  const d = det2x2(A);
+  if (Math.abs(d) < 1e-10) throw new Error('Matrix is singular (det ≈ 0)');
+  const [[a, b], [c, e]] = A;
+  return [[ e / d, -b / d], [-c / d,  a / d]];
+}
+
+// Gaussian elimination: solve Ax = b
+// Returns solution vector x, or throws if system is singular/inconsistent
+function gaussianElimination(A, b) {
+  const n = A.length;
+  // Build augmented matrix [A | b]
+  const M = A.map((row, i) => [...row, b[i]]);
+
+  for (let col = 0; col < n; col++) {
+    // Partial pivoting: swap with row having largest absolute value in this column
+    let maxRow = col;
+    for (let r = col + 1; r < n; r++) {
+      if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
+    }
+    [M[col], M[maxRow]] = [M[maxRow], M[col]];
+
+    if (Math.abs(M[col][col]) < 1e-10) throw new Error('Singular matrix — no unique solution');
+
+    // Eliminate below pivot
+    for (let r = col + 1; r < n; r++) {
+      const factor = M[r][col] / M[col][col];
+      for (let c = col; c <= n; c++) {
+        M[r][c] -= factor * M[col][c];
+      }
+    }
+  }
+
+  // Back substitution
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    x[i] = M[i][n];
+    for (let j = i + 1; j < n; j++) {
+      x[i] -= M[i][j] * x[j];
+    }
+    x[i] /= M[i][i];
+  }
+  return x;
+}
+
+// Example: solve the system
+// 2x +  y = 5
+//  x + 3y = 10
+const A = [[2, 1], [1, 3]];
+const b = [5, 10];
+
+console.log('det(A):', det2x2(A));              // 5 — invertible
+console.log('Solution:', gaussianElimination(A, b)); // [1, 3]
+
+// Verify: A * x should equal b
+const [x1, x2] = gaussianElimination(A, b);
+console.log('Check:', [2*x1 + x2, x1 + 3*x2]);  // [5, 10] ✓
+
+// Singular matrix example
+try {
+  gaussianElimination([[1, 2], [2, 4]], [1, 3]);
+} catch (e) {
+  console.log('Caught:', e.message); // Singular matrix — no unique solution
+}
+```
+
+## Practice
+
+1. Compute $\det\begin{bmatrix}3 & 1\\2 & 4\end{bmatrix}$ and find the inverse if it exists.
+2. Solve the system $3x + 2y = 8$, $x - y = 1$ using Gaussian elimination by hand.
+3. A homography matrix in computer vision is $3 \times 3$. If the camera is coplanar with the scene plane, the matrix becomes singular. What does this mean geometrically, and why does it prevent mapping image coordinates to world coordinates?

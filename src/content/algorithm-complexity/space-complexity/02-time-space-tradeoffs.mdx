@@ -1,0 +1,155 @@
+---
+title: "Time-Space Tradeoffs"
+description: "Spend memory to buy speed — caching, memoization, and hash tables as O(1) lookup"
+topic: "algorithm-complexity"
+subtopic: "space-complexity"
+order: 2
+difficulty: "intermediate"
+prerequisites: ["space-complexity/01-memory-analysis", "big-o/02-common-complexities"]
+estimatedMinutes: 15
+tags: ["space-complexity", "tradeoffs", "memoization", "caching", "hash-tables"]
+hook: "Use more memory to run faster — every cache in existence makes this bet"
+applicationAreas: ["caching systems", "dynamic programming", "database indexing", "frontend memoization"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every cache, index, and lookup table is a time-space tradeoff. Redis caches DB results
+(space) to avoid recomputation (time). Database indexes store sorted copies of columns
+(space) to avoid full scans (time). Understanding the tradeoff lets you choose deliberately.
+
+## The Core Tradeoff
+
+$$
+\text{faster time} \iff \text{more space (usually)}
+$$
+
+Not always — sometimes better algorithms improve both. But when you're at an algorithmic
+ceiling, trading space for time is the next lever.
+
+<FunctionPlotter
+  client:visible
+  title="Tradeoff: O(n²) brute force vs O(n) with O(n) space"
+  functions={[
+    { expression: "x * x", label: "O(n²) no cache", color: "#ef4444" },
+    { expression: "a * x", label: "O(n) with hash set", color: "#10b981" }
+  ]}
+  parameters={[
+    { name: "a", min: 1, max: 5, default: 2, step: 0.5 }
+  ]}
+  xRange={[0, 10]}
+  yRange={[0, 50]}
+/>
+
+## Memoization: Cache Recursive Results
+
+Without memoization, `fib(n)` is $O(2^n)$ time, $O(n)$ stack space.
+With memoization, it becomes $O(n)$ time, $O(n)$ auxiliary space.
+
+```javascript
+// Memoized Fibonacci: O(n) time, O(n) space
+const fib = (() => {
+  const cache = new Map([[0, 0], [1, 1]]);
+  return function(n) {
+    if (cache.has(n)) return cache.get(n);
+    const result = fib(n - 1) + fib(n - 2);
+    cache.set(n, result);
+    return result;
+  };
+})();
+
+fib(50);  // instant — vs ~10^15 calls without cache
+```
+
+**Space cost:** $O(n)$ cache entries. **Time gain:** $O(2^n) \to O(n)$.
+
+## Hash Sets: O(1) Lookup at O(n) Space Cost
+
+A sorted array needs $O(\log n)$ binary search. A hash set gives $O(1)$ lookup.
+
+```javascript
+// O(n²) — for each element, scan rest of array
+function hasDuplicateNaive(arr) {
+  for (let i = 0; i < arr.length; i++)
+    for (let j = i + 1; j < arr.length; j++)
+      if (arr[i] === arr[j]) return true;
+  return false;
+}
+
+// O(n) time, O(n) space — hash set for O(1) membership test
+function hasDuplicate(arr) {
+  const seen = new Set();
+  for (const x of arr) {
+    if (seen.has(x)) return true;
+    seen.add(x);
+  }
+  return false;
+}
+```
+
+## Dynamic Programming: Tabulation
+
+Bottom-up DP trades $O(n)$ space for $O(n)$ time instead of $O(2^n)$:
+
+```javascript
+// O(n) time, O(n) space — build table iteratively
+function fibDP(n) {
+  const dp = [0, 1];
+  for (let i = 2; i <= n; i++) dp[i] = dp[i-1] + dp[i-2];
+  return dp[n];
+}
+
+// O(n) time, O(1) space — only need last two values
+function fibOptimal(n) {
+  let [a, b] = [0, 1];
+  for (let i = 2; i <= n; i++) [a, b] = [b, a + b];
+  return b;
+}
+```
+
+**Key insight:** once you identify what prior results you actually need, you can often reduce $O(n)$ space to $O(1)$.
+
+## Database Indexes: The Classic Tradeoff
+
+| Without index | With index |
+|--------------|------------|
+| Full table scan $O(n)$ | $O(\log n)$ B-tree lookup |
+| $O(0)$ extra space | $O(n)$ extra space for index |
+| Fast writes (no index update) | Slower writes (must update index) |
+
+Every index you add speeds reads but slows writes — the classic read/write tradeoff.
+
+## Decision Framework
+
+| Situation | Consider |
+|-----------|----------|
+| Repeated subproblems | Memoization / DP |
+| Repeated O(n) lookups | Hash set / map |
+| Read-heavy data | Add an index or cache |
+| Write-heavy / memory constrained | Avoid caches; recalculate |
+| Fixed-size input known at compile time | Lookup table (arrays beat maps) |
+
+## Common Mistakes
+
+1. **Caching without eviction** — unbounded caches grow until OOM; always set a size limit (LRU, TTL)
+2. **Memoizing non-deterministic functions** — caching `Math.random()` or current-time lookups breaks correctness
+3. **Paying space cost without time gain** — profile first; caching something fast doesn't help
+
+## Practice
+
+Rewrite this $O(n^2)$ function to $O(n)$ using a hash map:
+
+```javascript
+// Given: array of integers, find two numbers that sum to target
+function twoSum(arr, target) {
+  for (let i = 0; i < arr.length; i++)
+    for (let j = i + 1; j < arr.length; j++)
+      if (arr[i] + arr[j] === target) return [i, j];
+  return null;
+}
+```
+
+What is the space complexity of your optimized version?

@@ -1,0 +1,119 @@
+---
+title: "Matrix Multiplication"
+description: "Row-column rule, non-commutativity, associativity, and how composing transforms maps to matrix multiplication"
+topic: "linear-algebra"
+subtopic: "matrices"
+order: 5
+difficulty: "intermediate"
+prerequisites: ["linear-algebra/04-matrix-basics"]
+estimatedMinutes: 20
+tags: ["matrix-multiplication", "linear-algebra", "neural-networks", "3d-graphics"]
+hook: "Composing two transformations (rotate then scale) is matrix multiplication"
+applicationAreas: ["3D graphics pipeline", "neural network layers", "robotics", "quantum computing"]
+draft: false
+---
+
+import { MatrixTransformer } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every layer in a neural network performs a matrix multiplication: $\mathbf{y} = W\mathbf{x} + \mathbf{b}$. The entire 3D graphics pipeline — model transform, view transform, projection — is three matrix multiplications chained together. In robotics, the pose of a robot arm is the product of rotation matrices for each joint. Quantum gates compose as matrix products. The operation is everywhere, and its properties (especially non-commutativity) cause real bugs when you get the order wrong.
+
+## The Row-Column Rule
+
+To multiply $A$ ($m \times k$) by $B$ ($k \times n$), the number of columns in $A$ must equal the number of rows in $B$. The result $C = AB$ is $m \times n$, with entries:
+
+$$c_{ij} = \sum_{p=1}^{k} a_{ip} \cdot b_{pj} = \text{row } i \text{ of } A \;\cdot\; \text{column } j \text{ of } B$$
+
+Example:
+
+$$\begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix} \begin{bmatrix} 5 & 6 \\ 7 & 8 \end{bmatrix} = \begin{bmatrix} 1\cdot5+2\cdot7 & 1\cdot6+2\cdot8 \\ 3\cdot5+4\cdot7 & 3\cdot6+4\cdot8 \end{bmatrix} = \begin{bmatrix} 19 & 22 \\ 43 & 50 \end{bmatrix}$$
+
+**Geometric meaning:** $AB$ represents the composition "first apply $B$, then apply $A$". Columns of $AB$ are the images of the standard basis vectors under the combined transformation.
+
+## Non-Commutativity
+
+Unlike scalar multiplication, $AB \neq BA$ in general — **order matters**.
+
+$$A = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix},\quad B = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$$
+
+$$AB = \begin{bmatrix} 1 & 1 \\ 1 & 0 \end{bmatrix} \neq BA = \begin{bmatrix} 0 & 1 \\ 1 & 1 \end{bmatrix}$$
+
+This is why "rotate then translate" produces a different result than "translate then rotate" in a graphics pipeline — a common source of transform bugs. In neural networks, layer order is fixed for the same reason.
+
+<MatrixTransformer
+  client:visible
+  title="Explore: Compose Transforms via Matrix"
+/>
+
+## Associativity
+
+Although not commutative, matrix multiplication **is** associative:
+
+$$(AB)C = A(BC)$$
+
+This matters for efficiency. If you multiply a $1000 \times 3$ matrix by a $3 \times 3$ matrix by a $3 \times 1000$ matrix, the grouping $(AB)C$ requires far fewer operations than $A(BC)$. Modern frameworks like NumPy and TensorFlow exploit this via optimal parenthesisation.
+
+## Strassen Algorithm Preview
+
+Naïve matrix multiplication of two $n \times n$ matrices takes $O(n^3)$ operations — $n^2$ dot products each of length $n$. Strassen (1969) showed you can multiply 2×2 blocks using only **7 multiplications** instead of 8, giving $O(n^{2.807})$ asymptotically. Modern algorithms (Coppersmith–Winograd and descendants) push toward $O(n^{2.37})$. For large matrix multiplications in deep learning, these savings compound significantly across billions of operations.
+
+## Code Example
+
+```javascript
+// Naive O(n³) matrix multiplication
+
+function matMul(A, B) {
+  const m = A.length;       // rows of A
+  const k = A[0].length;    // cols of A = rows of B
+  const n = B[0].length;    // cols of B
+
+  if (k !== B.length) throw new Error(`Dimension mismatch: ${k} !== ${B.length}`);
+
+  // Initialise result matrix with zeros
+  const C = Array.from({ length: m }, () => new Array(n).fill(0));
+
+  for (let i = 0; i < m; i++) {
+    for (let j = 0; j < n; j++) {
+      for (let p = 0; p < k; p++) {
+        C[i][j] += A[i][p] * B[p][j];
+      }
+    }
+  }
+  return C;
+}
+
+// Verify non-commutativity
+const A = [[1, 1], [0, 1]];
+const B = [[0, 1], [1, 0]];
+
+const AB = matMul(A, B);
+const BA = matMul(B, A);
+
+console.log('AB:', AB); // [[1,1],[1,0]]
+console.log('BA:', BA); // [[0,1],[1,1]]
+console.log('AB === BA?', JSON.stringify(AB) === JSON.stringify(BA)); // false
+
+// 3D graphics pipeline: compose model → view → projection
+function makeRotZ(theta) {
+  const c = Math.cos(theta), s = Math.sin(theta);
+  return [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+}
+
+function makeScale(sx, sy, sz) {
+  return [[sx, 0, 0], [0, sy, 0], [0, 0, sz]];
+}
+
+// First rotate, then scale (note: scale × rotate, because Mv = S(Rv))
+const rotate = makeRotZ(Math.PI / 4);   // 45° around Z
+const scale  = makeScale(2, 2, 1);
+
+const transform = matMul(scale, rotate); // S · R
+console.log('Combined transform matrix:', transform.map(r => r.map(v => +v.toFixed(3))));
+```
+
+## Practice
+
+1. Compute $\begin{bmatrix}2 & 1\\0 & 3\end{bmatrix}\begin{bmatrix}1 & 4\\2 & -1\end{bmatrix}$. Then compute the product in reverse order. Are they equal?
+2. A neural network has layers with weight matrices of sizes $64 \times 128$, $128 \times 32$, $32 \times 10$. What is the size of the output if the input is a batch of 16 vectors of size 64? (i.e., input matrix is $16 \times 64$)
+3. Why is matrix multiplication associative but not commutative? Give a geometric intuition using 2D rotations.

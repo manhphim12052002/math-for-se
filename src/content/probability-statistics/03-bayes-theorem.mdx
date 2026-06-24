@@ -1,0 +1,153 @@
+---
+title: "Bayes' Theorem"
+description: "Prior, likelihood, posterior — how Bayesian inference updates beliefs with evidence, powering ML and Kalman filters"
+topic: "probability-statistics"
+subtopic: "probability"
+order: 3
+difficulty: "intermediate"
+prerequisites: ["01-probability-basics", "02-conditional-probability"]
+estimatedMinutes: 25
+tags: ["bayes-theorem", "probability", "bayesian-inference", "machine-learning"]
+hook: "Bayesian inference updates beliefs — the foundation of probabilistic ML and Kalman filters"
+applicationAreas: ["Bayesian ML", "Kalman filter", "medical testing", "document classification"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Bayesian inference is how you update a model when new data arrives. It's the engine behind spam filters that improve as you mark emails, Kalman filters that fuse noisy sensor readings in robotics and GPS, and probabilistic machine learning frameworks like Stan and PyMC. It's also the correct way to interpret medical test results — a lesson that's repeatedly misunderstood by physicians and engineers alike, leading to costly false positives.
+
+## Bayes' Formula
+
+Bayes' theorem follows directly from the definition of conditional probability:
+
+$$P(H \mid E) = \frac{P(E \mid H) \cdot P(H)}{P(E)}$$
+
+where:
+- $H$ — **hypothesis** (what you're trying to infer)
+- $E$ — **evidence** (what you observed)
+- $P(H)$ — **prior**: your belief about $H$ before seeing evidence
+- $P(E \mid H)$ — **likelihood**: how probable the evidence is if $H$ is true
+- $P(H \mid E)$ — **posterior**: updated belief after seeing evidence
+- $P(E)$ — **marginal likelihood** (normalizing constant): $P(E) = P(E \mid H)P(H) + P(E \mid H^c)P(H^c)$
+
+The formula is often written proportionally since $P(E)$ is a constant:
+
+$$P(H \mid E) \propto P(E \mid H) \cdot P(H)$$
+
+**Posterior $\propto$ Likelihood $\times$ Prior**
+
+## Prior, Likelihood, Posterior
+
+**Prior** encodes existing knowledge before new evidence. It can be informative (you have good domain knowledge) or uninformative (you want the data to speak). Setting a bad prior is a real failure mode — if you start convinced something is impossible ($P(H) = 0$), no evidence will change your mind.
+
+**Likelihood** $P(E \mid H)$ asks: "Assuming the hypothesis is true, how likely is it that I would observe this evidence?" This is what you get from your data model or sensor model.
+
+**Posterior** is the result — a full probability distribution over hypotheses, not just a point estimate. As more evidence arrives, the posterior becomes the new prior: Bayesian updating is sequential.
+
+<FunctionPlotter
+  client:visible
+  title="Prior vs Posterior: evidence sharpens belief"
+  functions={[
+    { expression: "Math.exp(-x * x / 2)", label: "Prior (wide)", color: "#6366f1" },
+    { expression: "a * Math.sin(b * x)", label: "Likelihood shape", color: "#10b981" }
+  ]}
+  parameters={[
+    { name: "a", min: 0.1, max: 1, default: 0.5, step: 0.05 },
+    { name: "b", min: 0.5, max: 3, default: 1, step: 0.1 }
+  ]}
+  xRange={[-4, 4]}
+  yRange={[-1.2, 1.2]}
+/>
+
+## The Base Rate Fallacy
+
+Consider a COVID test with 99% sensitivity (true positive rate) and 99% specificity (true negative rate), applied in a population where 0.1% of people are infected.
+
+$$P(\text{infected} \mid \text{positive}) = \frac{P(\text{positive} \mid \text{infected}) \cdot P(\text{infected})}{P(\text{positive})}$$
+
+$$P(\text{positive}) = (0.99)(0.001) + (0.01)(0.999) = 0.00099 + 0.00999 = 0.01098$$
+
+$$P(\text{infected} \mid \text{positive}) = \frac{0.99 \times 0.001}{0.01098} \approx 0.09 = 9\%$$
+
+A positive test from a 99%-accurate test only means 9% probability of infection when prevalence is 0.1%. This is the **base rate fallacy**: ignoring the prior leads to drastically wrong conclusions. The same math applies to fraud detection: a 99% accurate fraud model in a system with 0.01% fraud rate will have most "fraud alerts" be false positives.
+
+## Bayesian Updating
+
+One of Bayes' most powerful properties is that you can update incrementally. After observing evidence $E_1$, the posterior becomes the new prior. After observing $E_2$:
+
+$$P(H \mid E_1, E_2) \propto P(E_2 \mid H) \cdot P(H \mid E_1)$$
+
+This sequential update is how Kalman filters work: at each timestep, the prior is the previous state estimate, the likelihood comes from the sensor reading, and the posterior is the new state estimate. It's also how A/B testing platforms can update their beliefs about which variant is better as each new user arrives.
+
+## Code: COVID Test False Positive Example
+
+```javascript
+// Bayes' theorem: interpreting diagnostic test results
+function bayesianTest({ sensitivity, specificity, prevalence }) {
+  // P(positive | infected) = sensitivity (true positive rate)
+  // P(negative | not infected) = specificity (true negative rate)
+  // P(positive | not infected) = 1 - specificity (false positive rate)
+
+  const pInfected = prevalence;
+  const pNotInfected = 1 - prevalence;
+
+  // P(positive) via law of total probability
+  const pPositive =
+    sensitivity * pInfected + (1 - specificity) * pNotInfected;
+
+  // Bayes: P(infected | positive)
+  const pInfectedGivenPositive = (sensitivity * pInfected) / pPositive;
+
+  // P(not infected | negative)
+  const pNegative = 1 - pPositive;
+  const pNotInfectedGivenNegative =
+    (specificity * pNotInfected) / pNegative;
+
+  return {
+    pPositiveTest: pPositive,
+    ppv: pInfectedGivenPositive,       // Positive Predictive Value
+    npv: pNotInfectedGivenNegative,    // Negative Predictive Value
+  };
+}
+
+// Scenario 1: Low prevalence population (0.1%)
+const lowPrevalence = bayesianTest({
+  sensitivity: 0.99,
+  specificity: 0.99,
+  prevalence: 0.001,
+});
+console.log(`Low prevalence PPV: ${(lowPrevalence.ppv * 100).toFixed(1)}%`);
+// → ~9.0% — most positives are false!
+
+// Scenario 2: High prevalence population (10%)
+const highPrevalence = bayesianTest({
+  sensitivity: 0.99,
+  specificity: 0.99,
+  prevalence: 0.10,
+});
+console.log(`High prevalence PPV: ${(highPrevalence.ppv * 100).toFixed(1)}%`);
+// → ~91.7% — now a positive is usually real
+
+// Sequential Bayesian updating: two independent positive tests
+function sequentialUpdate(prior, sensitivity, specificity) {
+  const pPos = sensitivity * prior + (1 - specificity) * (1 - prior);
+  return (sensitivity * prior) / pPos;
+}
+
+let belief = 0.001; // start with population prevalence
+belief = sequentialUpdate(belief, 0.99, 0.99);
+console.log(`After 1st positive: ${(belief * 100).toFixed(1)}%`); // ~9%
+belief = sequentialUpdate(belief, 0.99, 0.99);
+console.log(`After 2nd positive: ${(belief * 100).toFixed(1)}%`); // ~91%
+```
+
+## Practice
+
+1. A fraud detection model has 95% sensitivity and 98% specificity. Your platform processes 1 million transactions per day with a 0.05% fraud rate. How many false positives does your fraud review team see per day?
+
+2. Your A/B test prior is that the new feature has a 30% chance of improving conversion. After seeing the data, the likelihood ratio $P(\text{data} \mid \text{improves}) / P(\text{data} \mid \text{no improvement}) = 8$. What is the posterior probability that the feature improves conversion?
+
+3. Why does the base rate fallacy matter more in security alerting (low prevalence) than in diagnostic testing during an active outbreak (high prevalence)? What does this imply for alert tuning?

@@ -1,0 +1,139 @@
+---
+title: "Vector Fundamentals"
+description: "Understand vectors as direction + magnitude: arithmetic, magnitude, unit vectors, and why they power ML and graphics"
+topic: "linear-algebra"
+subtopic: "vectors"
+order: 1
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 15
+tags: ["vectors", "linear-algebra", "machine-learning"]
+hook: "ML feature vectors, CSS transforms, and physics forces are all just arrays of numbers with direction"
+applicationAreas: ["machine learning", "computer graphics", "physics engines", "data science"]
+draft: false
+---
+
+import { VectorVisualizer } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every machine learning model ingests data as vectors. A user profile in a recommendation system is a vector of preferences. An image is a vector of pixel values. A word embedding in an NLP model is a 300-dimensional vector. Even outside ML, CSS 3D transforms multiply coordinate vectors by matrices, physics engines represent forces as vectors, and game engines use vectors for velocity, acceleration, and collision normals. Vectors are the universal language of computational math.
+
+Once you understand vectors, you can read ML papers, debug transform pipelines, and reason about geometry in N dimensions without getting lost.
+
+## Core Concept
+
+A **vector** is an ordered list of numbers that encodes both **magnitude** (size) and **direction**.
+
+In 2D: $\mathbf{v} = \begin{bmatrix} 3 \\ 4 \end{bmatrix}$ — points 3 units right, 4 units up.
+
+In $n$ dimensions: $\mathbf{v} = \begin{bmatrix} v_1 \\ v_2 \\ \vdots \\ v_n \end{bmatrix} \in \mathbb{R}^n$
+
+**Notation conventions:**
+- Bold lowercase: $\mathbf{v}$ (vectors)
+- Arrow notation: $\vec{v}$
+- Component form: $(v_1, v_2, \ldots, v_n)$
+
+Geometrically, a vector is an arrow from the origin to the point $(v_1, v_2, \ldots, v_n)$. Its direction is the angle it makes with the axes; its magnitude is its length.
+
+## Vector Arithmetic
+
+**Addition** — add component-wise:
+
+$$\mathbf{u} + \mathbf{v} = \begin{bmatrix} u_1 + v_1 \\ u_2 + v_2 \end{bmatrix}$$
+
+Geometrically: place the tail of $\mathbf{v}$ at the head of $\mathbf{u}$ — the result is the diagonal of the parallelogram they form.
+
+**Scalar multiplication** — stretch or flip a vector:
+
+$$c \cdot \mathbf{v} = \begin{bmatrix} c \cdot v_1 \\ c \cdot v_2 \end{bmatrix}$$
+
+If $c > 1$: stretches. If $0 < c < 1$: shrinks. If $c < 0$: reverses direction.
+
+**Subtraction**: $\mathbf{u} - \mathbf{v} = \mathbf{u} + (-1)\mathbf{v}$ — useful for computing displacements between two points.
+
+<VectorVisualizer
+  client:visible
+  title="Vector Addition: u + v"
+  vectors={[
+    { tip: [3, 2], label: "u", color: "#6366f1" },
+    { tip: [1, 3], label: "v", color: "#10b981" }
+  ]}
+  showAddition={true}
+  range={6}
+/>
+
+## Magnitude & Unit Vectors
+
+The **magnitude** (or Euclidean norm) of $\mathbf{v}$ is its length:
+
+$$\|\mathbf{v}\| = \sqrt{v_1^2 + v_2^2 + \cdots + v_n^2}$$
+
+For $\mathbf{v} = (3, 4)$: $\|\mathbf{v}\| = \sqrt{9 + 16} = 5$
+
+A **unit vector** has magnitude 1 and preserves only the direction:
+
+$$\hat{v} = \frac{\mathbf{v}}{\|\mathbf{v}\|}$$
+
+Unit vectors are critical in ML (normalizing feature vectors so magnitude doesn't dominate similarity) and graphics (surface normals for lighting calculations must be unit vectors).
+
+The standard basis vectors $\hat{e}_1 = (1, 0, 0)$, $\hat{e}_2 = (0, 1, 0)$, $\hat{e}_3 = (0, 0, 1)$ are unit vectors that define the coordinate axes.
+
+## Code Example
+
+```javascript
+// Vector operations in plain JavaScript
+
+class Vec {
+  constructor(...components) {
+    this.data = components;
+    this.dim = components.length;
+  }
+
+  // Component-wise addition
+  add(other) {
+    return new Vec(...this.data.map((v, i) => v + other.data[i]));
+  }
+
+  // Scalar multiplication
+  scale(c) {
+    return new Vec(...this.data.map(v => v * c));
+  }
+
+  // Euclidean magnitude
+  magnitude() {
+    return Math.sqrt(this.data.reduce((sum, v) => sum + v * v, 0));
+  }
+
+  // Unit vector (normalise)
+  normalize() {
+    const mag = this.magnitude();
+    if (mag === 0) throw new Error('Cannot normalize zero vector');
+    return this.scale(1 / mag);
+  }
+
+  toString() {
+    return `[${this.data.join(', ')}]`;
+  }
+}
+
+// Usage
+const a = new Vec(3, 4);
+const b = new Vec(1, 2);
+
+console.log(a.add(b).toString());       // [4, 6]
+console.log(a.scale(2).toString());     // [6, 8]
+console.log(a.magnitude());             // 5
+console.log(a.normalize().toString());  // [0.6, 0.8]  ← unit vector
+
+// ML example: normalise a feature vector before cosine similarity
+const features = new Vec(0.5, 1.2, 0.8, 3.0);
+const normed = features.normalize();
+console.log('magnitude after normalise:', normed.magnitude()); // ≈ 1.0
+```
+
+## Practice
+
+1. Given $\mathbf{u} = (2, -1, 3)$ and $\mathbf{v} = (-1, 4, 0)$, compute $2\mathbf{u} - \mathbf{v}$.
+2. What is the magnitude of $\mathbf{w} = (1, 1, 1, 1)$? What is its unit vector $\hat{w}$?
+3. A physics engine represents gravity as $\mathbf{g} = (0, -9.8)$. A ball has velocity $\mathbf{v} = (5, 10)$. After 1 second, what is the new velocity? (Hint: $\mathbf{v}' = \mathbf{v} + \mathbf{g}$.)

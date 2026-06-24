@@ -1,0 +1,205 @@
+---
+title: "Hash Functions"
+description: "Cryptographic hash functions, SHA-256, HMAC, password hashing, and Merkle trees — the integrity layer of modern software"
+topic: "number-theory-cryptography"
+subtopic: "cryptography"
+order: 6
+difficulty: "intermediate"
+prerequisites: ["04-symmetric-encryption"]
+estimatedMinutes: 25
+tags: ["hash-functions", "SHA", "cryptography", "password-hashing", "merkle-tree"]
+hook: "Git commit IDs, password storage, and data integrity checks all rely on cryptographic hash functions"
+applicationAreas: ["version control", "password hashing", "data integrity", "blockchain", "caching"]
+draft: false
+---
+
+import { ForceDirectedGraph } from '@/components/visualizations';
+
+## Why Engineers Care
+
+You use cryptographic hash functions constantly, often without realising it:
+
+- `git commit` hashes the tree of your entire repository to produce a 40-character commit ID
+- Passwords stored in databases are hashed so a breach does not expose credentials
+- HTTPS uses HMAC to verify that a message was not tampered with in transit
+- Docker image layers are identified by SHA-256 digests
+- Blockchains chain blocks together via Merkle roots
+
+A hash function bug — using MD5 for security, or storing passwords without salt — is a critical vulnerability. Understanding the properties of cryptographic hashes lets you use them correctly.
+
+## Properties of Cryptographic Hash Functions
+
+A hash function $H$ maps an input of arbitrary length to a fixed-length digest:
+
+$$H : \{0,1\}^* \rightarrow \{0,1\}^n$$
+
+For SHA-256, $n = 256$ bits (32 bytes), expressed as a 64-character hex string.
+
+Four properties define a **cryptographic** hash function:
+
+**1. Deterministic** — the same input always produces the same output.
+$$H(\text{"hello"}) = \text{2cf24dba...}\ \text{every time}$$
+
+**2. One-way (preimage resistance)** — given $h$, it is computationally infeasible to find any $x$ such that $H(x) = h$. You cannot reverse a hash.
+
+**3. Collision resistance** — it is computationally infeasible to find two different inputs $x \neq y$ with $H(x) = H(y)$. Collisions must exist (infinite inputs, finite outputs), but finding them must be hard.
+
+**4. Avalanche effect** — changing a single bit in the input flips roughly half the output bits. There is no way to make a "small change" to a hash by making a small change to the input.
+
+These properties together mean a hash is a one-way fingerprint: easy to compute, hard to reverse, impossible to forge.
+
+<ForceDirectedGraph
+  client:visible
+  title="Hash Function: many inputs → fixed-size outputs"
+  nodes={[
+    { id: "in1", label: "abc", group: 0 },
+    { id: "in2", label: "def", group: 0 },
+    { id: "in3", label: "ghi", group: 0 },
+    { id: "in4", label: "abd", group: 0 },
+    { id: "h1", label: "0x3a", group: 1 },
+    { id: "h2", label: "0xf7", group: 1 },
+    { id: "h3", label: "0x1c", group: 1 }
+  ]}
+  edges={[
+    { source: "in1", target: "h1" },
+    { source: "in2", target: "h2" },
+    { source: "in3", target: "h3" },
+    { source: "in4", target: "h1" }
+  ]}
+  directed={true}
+/>
+
+## SHA-256 — High Level
+
+SHA-256 (Secure Hash Algorithm 2, 256-bit) is the workhorse of modern cryptography.
+
+Processing pipeline:
+1. **Padding** — the message is padded to a multiple of 512 bits, with the original length appended
+2. **Parsing** — split into 512-bit blocks
+3. **Compression** — each block updates an 8-word (256-bit) state via 64 rounds of mixing using bitwise operations, modular addition, and non-linear functions
+4. **Output** — the final 256-bit state is the digest
+
+SHA-256 is collision resistant (no practical collision found), fast in hardware, and standardised by NIST. SHA-3 (Keccak) is the alternative with a different internal structure (sponge construction) if you need independence from the SHA-2 family.
+
+**Broken hashes to avoid:** MD5 and SHA-1 both have known collision attacks. Do not use them for security-sensitive purposes.
+
+## Use Cases
+
+### Git Content Addressing
+
+Git hashes every blob, tree, and commit with SHA-1 (migrating to SHA-256). The commit ID is a hash of the tree snapshot plus parent commit hashes — forming a tamper-evident chain. Changing any file changes its blob hash, which changes the tree hash, which changes the commit hash all the way to the tip. This is why git history cannot be silently rewritten.
+
+### Password Hashing
+
+**Never store plaintext passwords, and never hash with SHA-256 directly.** Instead use a **password hashing function** designed to be slow and memory-hard:
+
+- **bcrypt** — adds a random salt and iterates thousands of times
+- **Argon2id** — winner of the Password Hashing Competition; memory-hard, GPU-resistant
+
+These make brute-force and rainbow-table attacks expensive even after a database breach.
+
+### HMAC — Authenticated Hashing
+
+HMAC (Hash-based Message Authentication Code) produces a tag that proves both the content and the key holder:
+
+$$\text{HMAC}(k, m) = H\bigl((k \oplus \text{opad}) \| H((k \oplus \text{ipad}) \| m)\bigr)$$
+
+Used in JWT signatures, API request authentication (AWS Signature v4), and TLS record integrity. An attacker who does not have the secret key $k$ cannot forge a valid HMAC.
+
+### Merkle Trees
+
+A **Merkle tree** is a binary tree where every leaf node holds the hash of a data block, and every internal node holds the hash of its two children:
+
+```
+        Root = H(H12 || H34)
+       /                    \
+  H12 = H(H1||H2)     H34 = H(H3||H4)
+  /        \           /        \
+H1=H(b1) H2=H(b2) H3=H(b3) H4=H(b4)
+```
+
+To prove block $b3$ is in the tree you only need $H4$, $H12$, and the root — a **Merkle proof** of $O(\log n)$ hashes instead of all $n$ blocks. Git uses Merkle trees for its object graph; blockchains use them to commit to all transactions in a block.
+
+## Code Example — SHA-256 via Node.js crypto
+
+```javascript
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { scrypt } from 'crypto';
+import { promisify } from 'util';
+
+const scryptAsync = promisify(scrypt);
+
+// --- Basic SHA-256 hash ---
+function sha256(data) {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+console.log(sha256('hello'));
+// 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+
+// Avalanche effect — one character change flips ~half the bits
+console.log(sha256('hello'));
+console.log(sha256('hellO')); // completely different digest
+
+// --- HMAC for message authentication ---
+function sign(message, secret) {
+  return createHmac('sha256', secret).update(message).digest('hex');
+}
+
+function verify(message, tag, secret) {
+  const expected = Buffer.from(sign(message, secret), 'hex');
+  const received = Buffer.from(tag, 'hex');
+  // timingSafeEqual prevents timing attacks
+  if (expected.length !== received.length) return false;
+  return timingSafeEqual(expected, received);
+}
+
+const secret = 'super-secret-key';
+const msg = 'transfer $100 to Alice';
+const tag = sign(msg, secret);
+console.log('Valid:', verify(msg, tag, secret));           // true
+console.log('Tampered:', verify('transfer $999', tag, secret)); // false
+
+// --- Password hashing with scrypt (Argon2id preferred in production) ---
+async function hashPassword(password) {
+  const salt = randomBytes(16).toString('hex'); // random 128-bit salt
+  const hash = await scryptAsync(password, salt, 64);
+  return `${salt}:${hash.toString('hex')}`;     // store both
+}
+
+async function verifyPassword(password, stored) {
+  const [salt, storedHash] = stored.split(':');
+  const hash = await scryptAsync(password, salt, 64);
+  const storedBuf = Buffer.from(storedHash, 'hex');
+  return timingSafeEqual(hash, storedBuf);
+}
+
+// Demo
+const stored = await hashPassword('hunter2');
+console.log('Password match:', await verifyPassword('hunter2', stored)); // true
+console.log('Wrong password:', await verifyPassword('wrong', stored));   // false
+
+// --- Simple Merkle root ---
+function merkleRoot(leaves) {
+  if (leaves.length === 0) return '';
+  let level = leaves.map(l => sha256(l));
+  while (level.length > 1) {
+    const next = [];
+    for (let i = 0; i < level.length; i += 2) {
+      const right = level[i + 1] ?? level[i]; // duplicate last if odd
+      next.push(sha256(level[i] + right));
+    }
+    level = next;
+  }
+  return level[0];
+}
+
+const txs = ['tx1', 'tx2', 'tx3', 'tx4'];
+console.log('Merkle root:', merkleRoot(txs));
+```
+
+## Practice
+
+1. Why is it dangerous to use SHA-256 directly to store user passwords, even though SHA-256 is a strong cryptographic hash?
+2. A colleague claims they can verify file integrity by comparing MD5 checksums. What is the security concern, and what should they use instead?
+3. A Merkle tree has 1,000,000 transactions. How many hashes does a Merkle proof require to prove that a specific transaction is included? Why is this useful for lightweight clients (like mobile wallets)?

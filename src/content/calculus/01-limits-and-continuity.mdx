@@ -1,0 +1,132 @@
+---
+title: "Limits and Continuity"
+description: "Understand limits and continuity — the foundation of calculus and numerical precision in software"
+topic: "calculus"
+subtopic: "derivatives"
+order: 1
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 15
+tags: ["limits", "continuity", "calculus", "numerical-methods"]
+hook: "Floating-point rounding errors are limits approaching (but never reaching) exact values"
+applicationAreas: ["floating-point arithmetic", "animation easing", "signal processing", "numerical methods"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every time you write `0.1 + 0.2` in JavaScript and get `0.30000000000000004`, you're witnessing a limit in action — a number approaching but never quite reaching the mathematically exact value. Animation easing functions like `ease-in-out` are continuous curves carefully designed so transitions look smooth rather than jarring. Signal processing filters work by taking limits as frequencies approach certain thresholds. Numerical methods like Newton's method converge toward a root by taking successively smaller steps — the limit of that sequence is your answer.
+
+Understanding limits lets you reason about what happens when values get arbitrarily close to a target, which is exactly what computers do constantly when approximating real numbers.
+
+## Intuition for Limits
+
+The **limit** of a function $f(x)$ as $x$ approaches $a$ is the value $f(x)$ gets closer and closer to as $x$ gets closer to $a$, even if $f(a)$ itself is undefined.
+
+Notation: $\lim_{x \to a} f(x) = L$
+
+Think of it like this: you're walking toward a wall. Your **limit** is the wall — the place you're heading — even if you never quite reach it. The function value at $a$ is whether there's actually a door in the wall.
+
+<FunctionPlotter
+  client:visible
+  title="Explore: sin(x) / x approaches 1 as x → 0"
+  functions={[
+    { expression: "Math.sin(x)", label: "sin(x)", color: "#6366f1" },
+    { expression: "a * x", label: "y = x (tangent at 0)", color: "#ef4444" }
+  ]}
+  parameters={[
+    { name: "a", min: 0.5, max: 1.5, default: 1, step: 0.05 }
+  ]}
+  xRange={[-4, 4]}
+  yRange={[-2, 2]}
+/>
+
+**Example:** $f(x) = \frac{x^2 - 1}{x - 1}$
+
+At $x = 1$, we get $\frac{0}{0}$ — undefined. But we can factor:
+
+$$\frac{x^2 - 1}{x - 1} = \frac{(x-1)(x+1)}{x-1} = x + 1$$
+
+So $\lim_{x \to 1} \frac{x^2 - 1}{x - 1} = 2$, even though $f(1)$ doesn't exist.
+
+**One-sided limits:** Sometimes the limit differs from the left vs. right.
+
+$$\lim_{x \to 0^-} \frac{1}{x} = -\infty \quad \text{vs} \quad \lim_{x \to 0^+} \frac{1}{x} = +\infty$$
+
+When left and right limits disagree, the overall limit does not exist.
+
+## Formal ε-δ Definition (Light Touch)
+
+For completeness, the rigorous definition: $\lim_{x \to a} f(x) = L$ means for every $\varepsilon > 0$, there exists $\delta > 0$ such that if $0 < |x - a| < \delta$, then $|f(x) - L| < \varepsilon$.
+
+In plain English: you can make $f(x)$ as close to $L$ as you want (within $\varepsilon$), by keeping $x$ close enough to $a$ (within $\delta$). This is exactly what your floating-point epsilon checks do in code.
+
+## L'Hôpital's Rule
+
+When a limit has indeterminate form $\frac{0}{0}$ or $\frac{\infty}{\infty}$, L'Hôpital's rule lets you differentiate numerator and denominator separately:
+
+$$\lim_{x \to a} \frac{f(x)}{g(x)} = \lim_{x \to a} \frac{f'(x)}{g'(x)}$$
+
+**Example:** $\lim_{x \to 0} \frac{\sin x}{x}$ — both approach 0, so apply the rule:
+
+$$\lim_{x \to 0} \frac{\cos x}{1} = 1$$
+
+This result ($\lim_{x \to 0} \frac{\sin x}{x} = 1$) is fundamental to signal processing and Fourier analysis.
+
+## Continuity for Smooth Animations
+
+A function $f$ is **continuous at $a$** if three conditions hold:
+1. $f(a)$ is defined
+2. $\lim_{x \to a} f(x)$ exists
+3. $\lim_{x \to a} f(x) = f(a)$
+
+In animation terms: a continuous easing function means no sudden jumps in position. CSS `animation-timing-function: ease-in-out` uses a cubic Bézier curve — a continuous, smooth function. If you wrote a piecewise easing function that was discontinuous, you'd see a visible "pop" at the transition point.
+
+**Differentiability implies continuity:** If a function has a derivative (smooth curve), it must be continuous. But continuity doesn't guarantee differentiability — a sharp corner is continuous but not differentiable at the corner point.
+
+## Code: Epsilon Checks in JavaScript
+
+In practice, you test continuity and convergence using epsilon comparisons:
+
+```javascript
+const EPSILON = 1e-10;
+
+// Check if two floating-point values are "equal" (close enough)
+function approxEqual(a, b, eps = EPSILON) {
+  return Math.abs(a - b) < eps;
+}
+
+// Numerically compute a limit: lim(x->0) sin(x)/x
+function limitSinXoverX(h = 1e-7) {
+  // Approach 0 from both sides
+  const fromRight = Math.sin(h) / h;
+  const fromLeft = Math.sin(-h) / (-h);
+
+  if (approxEqual(fromRight, fromLeft)) {
+    return (fromRight + fromLeft) / 2; // ≈ 1.0
+  }
+  return null; // limit doesn't exist
+}
+
+console.log(limitSinXoverX()); // 0.9999999999999998 ≈ 1
+
+// Check continuity of f(x) = x^2 at x = 3
+function isApproxContinuous(f, x, h = 1e-8) {
+  const limitFromLeft = f(x - h);
+  const limitFromRight = f(x + h);
+  const valueAtX = f(x);
+  return approxEqual(limitFromLeft, valueAtX) &&
+         approxEqual(limitFromRight, valueAtX);
+}
+
+const square = x => x * x;
+console.log(isApproxContinuous(square, 3)); // true
+```
+
+## Practice
+
+1. Evaluate $\lim_{x \to 2} \frac{x^2 - 4}{x - 2}$. (Hint: factor the numerator.)
+2. Is $f(x) = \frac{1}{x}$ continuous at $x = 0$? Explain using the three conditions of continuity.
+3. Use L'Hôpital's rule to find $\lim_{x \to 0} \frac{e^x - 1}{x}$.

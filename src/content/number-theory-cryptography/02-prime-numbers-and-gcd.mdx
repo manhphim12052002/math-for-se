@@ -1,0 +1,152 @@
+---
+title: "Prime Numbers & GCD"
+description: "Primes, the Sieve of Eratosthenes, and the Euclidean algorithm — the arithmetic backbone of cryptographic key generation"
+topic: "number-theory-cryptography"
+subtopic: "number-theory"
+order: 2
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 20
+tags: ["prime-numbers", "GCD", "Euclidean-algorithm", "number-theory", "RSA"]
+hook: "RSA encryption keys are products of two huge primes — factoring them is computationally infeasible"
+applicationAreas: ["RSA key generation", "random number generation", "hash functions", "UUID collision avoidance"]
+draft: false
+---
+
+import { NumberLine } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Prime numbers are not abstract curiosities — they are the security of the internet. RSA encryption works because multiplying two large primes is fast ($O(\log^2 n)$), but factoring the product back into its prime components is computationally infeasible for numbers with thousands of digits. Every TLS handshake, every SSH key, every digital signature depends on this asymmetry.
+
+The **Greatest Common Divisor (GCD)** shows up in simplifying fractions, computing modular inverses (needed for RSA decryption), and scheduling tasks with LCM-based periods.
+
+## Prime Numbers
+
+A **prime** $p > 1$ is divisible only by 1 and itself. The first few primes: $2, 3, 5, 7, 11, 13, 17, 19, 23, \ldots$
+
+A **composite** number has at least one factor other than 1 and itself. For example, $15 = 3 \times 5$.
+
+**Key fact:** there are infinitely many primes (Euclid's proof by contradiction).
+
+<NumberLine
+  client:visible
+  title="Prime Numbers up to 30"
+  range={[0, 30]}
+  points={[
+    { value: 2, label: "2", color: "blue" },
+    { value: 3, label: "3", color: "blue" },
+    { value: 5, label: "5", color: "blue" },
+    { value: 7, label: "7", color: "blue" },
+    { value: 11, label: "11", color: "blue" },
+    { value: 13, label: "13", color: "blue" },
+    { value: 17, label: "17", color: "blue" },
+    { value: 19, label: "19", color: "blue" },
+    { value: 23, label: "23", color: "blue" },
+    { value: 29, label: "29", color: "blue" }
+  ]}
+/>
+
+### Sieve of Eratosthenes
+
+To find all primes up to $n$: start with all integers from 2 to $n$, then repeatedly mark multiples of each prime as composite.
+
+```
+Start: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+Mark multiples of 2: cross out 4, 6, 8, 10, 12
+Mark multiples of 3: cross out 9
+Mark multiples of 5: nothing new under √13
+Primes: [2, 3, 5, 7, 11, 13]
+```
+
+Time complexity: $O(n \log \log n)$ — nearly linear.
+
+## Greatest Common Divisor
+
+The **GCD** of integers $a$ and $b$ is the largest integer that divides both:
+
+$$\gcd(12, 8) = 4, \quad \gcd(100, 75) = 25, \quad \gcd(7, 13) = 1$$
+
+When $\gcd(a, b) = 1$, the numbers are **coprime** (relatively prime). Coprimality is essential for RSA key generation.
+
+### Euclidean Algorithm
+
+The key insight: $\gcd(a, b) = \gcd(b, a \bmod b)$.
+
+Repeatedly replace the larger number with the remainder until you reach 0:
+
+$$\gcd(252, 105):$$
+$$252 = 2 \times 105 + 42 \Rightarrow \gcd(252, 105) = \gcd(105, 42)$$
+$$105 = 2 \times 42 + 21 \Rightarrow \gcd(105, 42) = \gcd(42, 21)$$
+$$42 = 2 \times 21 + 0 \Rightarrow \gcd(42, 21) = 21$$
+
+Time complexity: $O(\log \min(a, b))$ — extremely fast.
+
+## Least Common Multiple
+
+$$\text{lcm}(a, b) = \frac{a \cdot b}{\gcd(a, b)}$$
+
+**Engineering use:** scheduling two jobs that repeat every $a$ and $b$ time units — they next coincide at $\text{lcm}(a, b)$.
+
+## Fundamental Theorem of Arithmetic
+
+Every integer $n > 1$ has a **unique** prime factorisation (up to ordering):
+
+$$n = p_1^{e_1} \cdot p_2^{e_2} \cdots p_k^{e_k}$$
+
+Example: $360 = 2^3 \cdot 3^2 \cdot 5$.
+
+This uniqueness is why factoring a large semiprime (product of two primes) is hard — there is exactly one answer, and you have to find it.
+
+## Code Example — Euclidean GCD & Primality Test
+
+```javascript
+// Euclidean GCD — O(log min(a,b))
+function gcd(a, b) {
+  while (b !== 0) {
+    [a, b] = [b, a % b];
+  }
+  return a;
+}
+
+// LCM via GCD
+function lcm(a, b) {
+  return (a / gcd(a, b)) * b; // divide first to avoid overflow
+}
+
+// Trial division primality test — O(sqrt(n))
+function isPrime(n) {
+  if (n < 2) return false;
+  if (n === 2) return true;
+  if (n % 2 === 0) return false;
+  for (let i = 3; i * i <= n; i += 2) {
+    if (n % i === 0) return false;
+  }
+  return true;
+}
+
+// Sieve of Eratosthenes — O(n log log n)
+function sieve(limit) {
+  const composite = new Uint8Array(limit + 1); // 0 = prime
+  composite[0] = composite[1] = 1;
+  for (let i = 2; i * i <= limit; i++) {
+    if (!composite[i]) {
+      for (let j = i * i; j <= limit; j += i) {
+        composite[j] = 1;
+      }
+    }
+  }
+  return Array.from({ length: limit - 1 }, (_, i) => i + 2).filter(i => !composite[i]);
+}
+
+console.log(gcd(252, 105));   // 21
+console.log(lcm(4, 6));       // 12
+console.log(isPrime(97));     // true
+console.log(sieve(30));       // [2,3,5,7,11,13,17,19,23,29]
+```
+
+## Practice
+
+1. Use the Euclidean algorithm (by hand) to find $\gcd(144, 89)$.
+2. Are 35 and 64 coprime? Show your reasoning using GCD.
+3. Two background jobs run every 6 seconds and every 10 seconds. After how many seconds do they next fire simultaneously? Use the LCM formula.

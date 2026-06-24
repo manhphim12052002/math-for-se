@@ -1,0 +1,155 @@
+---
+title: "Differential Equations"
+description: "ODEs and numerical solvers — the math powering physics simulations, population models, and circuit analysis"
+topic: "calculus"
+subtopic: "integrals"
+order: 7
+difficulty: "advanced"
+prerequisites: ["01-limits-and-continuity", "02-derivatives-fundamentals", "05-integrals-fundamentals"]
+estimatedMinutes: 35
+tags: ["differential-equations", "ODEs", "calculus", "simulation", "euler-method"]
+hook: "Exponential growth/decay, oscillations, and heat diffusion — all ODEs powering simulations"
+applicationAreas: ["physics simulation", "population modeling", "circuit analysis", "fluid dynamics"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+A differential equation relates a function to its own derivatives. This sounds abstract until you realize: Newton's second law $F = ma$ is a differential equation ($a$ is the second derivative of position). Server load growing proportionally to current load is a differential equation. RC circuits charge and discharge according to a differential equation. Game physics engines, fluid simulators, climate models, and epidemiological models (SIR models for disease spread) all solve differential equations numerically at their core. You don't need to solve them analytically — the Euler method and Runge-Kutta give you the tools to simulate any ODE numerically.
+
+## What Is a Differential Equation
+
+An **ordinary differential equation (ODE)** involves a function $y(t)$ and its derivatives. The order is the highest derivative that appears.
+
+**First-order ODE:** $\frac{dy}{dt} = f(t, y)$
+
+**Second-order ODE:** $\frac{d^2y}{dt^2} = f\!\left(t, y, \frac{dy}{dt}\right)$
+
+**Examples:**
+- Exponential growth: $\frac{dy}{dt} = ky$ — population or viral spread
+- Exponential decay: $\frac{dy}{dt} = -ky$ — radioactive decay, capacitor discharge
+- Simple harmonic oscillator: $\frac{d^2x}{dt^2} = -\omega^2 x$ — springs, pendulums
+- Logistic growth: $\frac{dy}{dt} = ky\!\left(1 - \frac{y}{K}\right)$ — bounded population growth
+
+An **initial value problem (IVP)** specifies $y(t_0) = y_0$ to pin down a specific solution from the family of solutions.
+
+<FunctionPlotter
+  client:visible
+  title="Exponential decay: y' = -ky"
+  functions={[
+    { expression: "Math.exp(-x * x / 2)", label: "Gaussian decay", color: "#6366f1" },
+    { expression: "1 / (1 + Math.exp(-x))", label: "Logistic growth", color: "#10b981" }
+  ]}
+  xRange={[-5, 5]}
+  yRange={[-0.2, 1.2]}
+/>
+
+## Separable ODEs
+
+A separable ODE can be rearranged so all $y$ terms are on one side and all $t$ terms on the other, then integrated:
+
+$$\frac{dy}{dt} = f(t) g(y) \implies \int \frac{dy}{g(y)} = \int f(t)\, dt$$
+
+**Example:** Solve $\frac{dy}{dt} = -ky$, $y(0) = y_0$ (exponential decay):
+
+$$\frac{dy}{y} = -k\, dt$$
+
+$$\int \frac{dy}{y} = \int -k\, dt$$
+
+$$\ln|y| = -kt + C$$
+
+$$y(t) = y_0 e^{-kt}$$
+
+This governs capacitor discharge (voltage vs time), radioactive decay, and Newton's law of cooling. The time constant $\tau = 1/k$ is when $y$ reaches $e^{-1} \approx 37\%$ of its initial value.
+
+## Euler Method
+
+The Euler method is the simplest numerical ODE solver. Given $\frac{dy}{dt} = f(t, y)$ and $y(t_0) = y_0$, step forward in time:
+
+$$y_{n+1} = y_n + h \cdot f(t_n, y_n)$$
+
+where $h$ is the step size. This is just: **new value = old value + step size × current rate of change**.
+
+**Error:** $O(h)$ per step, $O(h)$ global — first-order method. Halving $h$ halves the error but doubles computation. For accurate simulations, smaller $h$ or a higher-order method is needed.
+
+**Instability:** For stiff ODEs (fast-changing components), Euler can diverge if $h$ is too large. The stability condition for $\frac{dy}{dt} = -ky$ is $h < \frac{2}{k}$.
+
+## Runge-Kutta Preview
+
+Runge-Kutta methods (RK4 is standard) achieve $O(h^4)$ accuracy by evaluating $f$ at multiple points within each step and taking a weighted average:
+
+$$k_1 = f(t_n, y_n)$$
+$$k_2 = f\!\left(t_n + \tfrac{h}{2},\, y_n + \tfrac{h}{2}k_1\right)$$
+$$k_3 = f\!\left(t_n + \tfrac{h}{2},\, y_n + \tfrac{h}{2}k_2\right)$$
+$$k_4 = f(t_n + h,\, y_n + h k_3)$$
+$$y_{n+1} = y_n + \frac{h}{6}(k_1 + 2k_2 + 2k_3 + k_4)$$
+
+RK4 uses 4 function evaluations per step but achieves the accuracy of an Euler method with a much smaller step size. Most production physics engines (Unity, Unreal, Box2D) use RK4 or adaptive RK variants.
+
+## Code: Euler Method for Projectile in JavaScript
+
+```javascript
+// Euler method: solve dy/dt = f(t, y) from t0 to tEnd with step h
+// y can be a vector (array) for systems of ODEs
+function eulerSolve(f, y0, t0, tEnd, h = 0.01) {
+  const trajectory = [{ t: t0, y: [...y0] }];
+  let t = t0;
+  let y = [...y0];
+
+  while (t < tEnd) {
+    const dydt = f(t, y);
+    y = y.map((yi, i) => yi + h * dydt[i]);
+    t = Math.min(t + h, tEnd);
+    trajectory.push({ t, y: [...y] });
+  }
+  return trajectory;
+}
+
+// Projectile motion: state = [x, y, vx, vy]
+// dx/dt = vx, dy/dt = vy, dvx/dt = 0, dvy/dt = -g
+const g = 9.81; // m/s^2
+
+function projectileODE(t, [x, y, vx, vy]) {
+  return [vx, vy, 0, -g];
+}
+
+// Launch at 45° with v0 = 20 m/s
+const v0 = 20;
+const angle = Math.PI / 4;
+const initialState = [
+  0,                        // x0
+  0,                        // y0
+  v0 * Math.cos(angle),     // vx0
+  v0 * Math.sin(angle),     // vy0
+];
+
+const trajectory = eulerSolve(projectileODE, initialState, 0, 3, 0.01);
+
+// Find when projectile hits ground (y ≈ 0)
+const landing = trajectory.find((pt, i) => i > 0 && pt.y[1] <= 0);
+console.log(`Range: ${landing?.y[0].toFixed(2)} m`); // ≈ 40.77 m (analytical: v0²sin(2θ)/g ≈ 40.77 m)
+
+// Exponential decay: dy/dt = -0.5y, y(0) = 100
+const decay = eulerSolve((t, [y]) => [-0.5 * y], [100], 0, 10, 0.01);
+const atT2 = decay.find(pt => Math.abs(pt.t - 2) < 0.011);
+console.log(`y(2) ≈ ${atT2?.y[0].toFixed(2)}`); // ≈ 36.79 (exact: 100*e^(-1) ≈ 36.79)
+
+// Compare step sizes to see Euler error
+const coarse = eulerSolve((t, [y]) => [-y], [1], 0, 1, 0.1);
+const fine   = eulerSolve((t, [y]) => [-y], [1], 0, 1, 0.001);
+const exact  = Math.exp(-1); // ≈ 0.3679
+const lastCoarse = coarse[coarse.length - 1].y[0];
+const lastFine   = fine[fine.length - 1].y[0];
+console.log(`Exact: ${exact.toFixed(6)}`);
+console.log(`Euler h=0.1:   ${lastCoarse.toFixed(6)} (error: ${Math.abs(lastCoarse - exact).toFixed(6)})`);
+console.log(`Euler h=0.001: ${lastFine.toFixed(6)}   (error: ${Math.abs(lastFine - exact).toFixed(6)})`);
+// Error roughly proportional to h — confirms O(h) convergence
+```
+
+## Practice
+
+1. Solve the ODE $\frac{dy}{dt} = 2t$ with $y(0) = 1$ analytically (separate and integrate). What is $y(3)$?
+2. A capacitor discharges through a resistor: $\frac{dV}{dt} = -\frac{V}{RC}$ with $R = 1000\,\Omega$, $C = 0.001\,\text{F}$, $V(0) = 5\,\text{V}$. Write the analytical solution and compute the voltage after $1$ second.
+3. The Euler method has global error $O(h)$. If you need the error below $10^{-6}$ and your current error at $h = 0.1$ is $10^{-2}$, roughly what step size do you need? How does RK4 change this calculation?

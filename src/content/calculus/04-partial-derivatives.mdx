@@ -1,0 +1,132 @@
+---
+title: "Partial Derivatives & Gradients"
+description: "Partial derivatives and gradient vectors — the math behind multi-variable optimization and gradient descent"
+topic: "calculus"
+subtopic: "derivatives"
+order: 4
+difficulty: "intermediate"
+prerequisites: ["01-limits-and-continuity", "02-derivatives-fundamentals"]
+estimatedMinutes: 25
+tags: ["partial-derivatives", "gradients", "calculus", "optimization", "multivariable"]
+hook: "A gradient vector points in the direction of steepest ascent — gradient descent goes the opposite way"
+applicationAreas: ["gradient descent", "multi-variable optimization", "heat maps", "3D graphics normals"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Real ML models have millions of parameters, not one. The loss function $L(w_1, w_2, \ldots, w_n)$ depends on all of them simultaneously. To update each weight during training, you need to know how the loss changes with respect to that specific weight while holding all others fixed — that is a partial derivative. Stack all partial derivatives into a vector and you get the **gradient**, which points in the direction of steepest increase. Gradient descent steps in the opposite direction to minimize the loss. 3D graphics engines use gradients of surface equations to compute normals for lighting calculations.
+
+## Partial Derivative Definition
+
+For a function $f(x, y)$, the partial derivative with respect to $x$ is computed by treating $y$ as a constant:
+
+$$\frac{\partial f}{\partial x} = \lim_{h \to 0} \frac{f(x+h, y) - f(x, y)}{h}$$
+
+Similarly, $\frac{\partial f}{\partial y}$ treats $x$ as constant.
+
+**Example:** $f(x, y) = x^2 y + 3y^2$
+
+$$\frac{\partial f}{\partial x} = 2xy \quad \text{(treat } y \text{ as constant)}$$
+
+$$\frac{\partial f}{\partial y} = x^2 + 6y \quad \text{(treat } x \text{ as constant)}$$
+
+The notation $\partial$ (curly d) distinguishes partial derivatives from ordinary derivatives $d$.
+
+## The Gradient Vector
+
+The **gradient** of $f$ at a point is the vector of all partial derivatives:
+
+$$\nabla f = \left(\frac{\partial f}{\partial x_1}, \frac{\partial f}{\partial x_2}, \ldots, \frac{\partial f}{\partial x_n}\right)$$
+
+For $f(x, y) = x^2 y + 3y^2$:
+
+$$\nabla f = \left(2xy,\; x^2 + 6y\right)$$
+
+At point $(1, 2)$: $\nabla f = (4, 13)$. This vector points in the direction of steepest ascent from that point. Its magnitude $\|\nabla f\| = \sqrt{4^2 + 13^2} \approx 13.6$ tells you how steep the slope is.
+
+**Key property:** The gradient is always perpendicular to level curves (contour lines). This is why surface normals in 3D graphics are computed as gradients of the implicit surface equation.
+
+<FunctionPlotter
+  client:visible
+  title="Gaussian: gradient points toward the peak"
+  functions={[
+    { expression: "Math.exp(-x * x / 2)", label: "e^(-x²/2)", color: "#6366f1" }
+  ]}
+  xRange={[-4, 4]}
+  yRange={[-0.2, 1.2]}
+/>
+
+## Directional Derivative
+
+The rate of change of $f$ in an arbitrary direction $\hat{u}$ (unit vector) is:
+
+$$D_{\hat{u}} f = \nabla f \cdot \hat{u}$$
+
+The dot product is maximized when $\hat{u}$ points in the same direction as $\nabla f$ — confirming the gradient is the direction of steepest ascent. The directional derivative is zero perpendicular to the gradient (along a contour line).
+
+## The Hessian (Intro)
+
+The **Hessian** $H$ is the matrix of second-order partial derivatives:
+
+$$H = \begin{pmatrix} \frac{\partial^2 f}{\partial x^2} & \frac{\partial^2 f}{\partial x \partial y} \\ \frac{\partial^2 f}{\partial y \partial x} & \frac{\partial^2 f}{\partial y^2} \end{pmatrix}$$
+
+The Hessian captures curvature. If $H$ is positive definite at a critical point (where $\nabla f = 0$), it's a local minimum. Second-order optimizers like Newton's method use the Hessian to take better steps, but computing it for millions of parameters is expensive — hence first-order methods (plain gradient descent) dominate ML.
+
+## Code: Gradient Descent Step in JavaScript
+
+```javascript
+// Compute gradient numerically for any multi-variable function
+function gradient(f, point, h = 1e-7) {
+  return point.map((_, i) => {
+    const forward = [...point];
+    const backward = [...point];
+    forward[i] += h;
+    backward[i] -= h;
+    return (f(forward) - f(backward)) / (2 * h);
+  });
+}
+
+// Gradient descent optimizer
+function gradientDescent(f, startPoint, learningRate = 0.01, steps = 500) {
+  let point = [...startPoint];
+  for (let i = 0; i < steps; i++) {
+    const grad = gradient(f, point);
+    // Step opposite to gradient (toward minimum)
+    point = point.map((x, i) => x - learningRate * grad[i]);
+  }
+  return point;
+}
+
+// Example: minimize f(x,y) = (x-2)^2 + (y+3)^2, minimum at (2, -3)
+const bowl = ([x, y]) => (x - 2) ** 2 + (y + 3) ** 2;
+const min = gradientDescent(bowl, [0, 0]);
+console.log(`Minimum found: (${min[0].toFixed(3)}, ${min[1].toFixed(3)})`);
+// → Minimum found: (1.999, -2.999) ≈ (2, -3) ✓
+
+// Saddle point demo: f(x,y) = x^2 - y^2, saddle at (0,0)
+const saddle = ([x, y]) => x ** 2 - y ** 2;
+const grad00 = gradient(saddle, [0.001, 0.001]);
+console.log(`Gradient near saddle: (${grad00[0].toFixed(3)}, ${grad00[1].toFixed(3)})`);
+// → small positive x-component, small negative y-component
+
+// Visualize gradient on a grid (useful for heat maps / contour plots)
+function gradientField(f, xRange, yRange, steps = 5) {
+  const field = [];
+  for (let x = xRange[0]; x <= xRange[1]; x += steps) {
+    for (let y = yRange[0]; y <= yRange[1]; y += steps) {
+      const grad = gradient(f, [x, y]);
+      field.push({ x, y, dx: grad[0], dy: grad[1] });
+    }
+  }
+  return field;
+}
+```
+
+## Practice
+
+1. Find $\nabla f$ for $f(x, y, z) = x^2 z + y^3 - 2xyz$. Evaluate the gradient at $(1, 1, 1)$.
+2. The loss function for linear regression is $L(w, b) = \frac{1}{n}\sum_{i=1}^n (wx_i + b - y_i)^2$. Write out $\frac{\partial L}{\partial w}$ and $\frac{\partial L}{\partial b}$.
+3. Why is gradient descent not guaranteed to find the global minimum of a non-convex function like a neural network loss landscape? What does the Hessian tell you about whether a critical point is a minimum, maximum, or saddle point?

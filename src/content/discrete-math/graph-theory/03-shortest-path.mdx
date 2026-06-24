@@ -1,0 +1,145 @@
+---
+title: "Shortest Path"
+description: "Dijkstra's algorithm — finding the minimum-cost path in weighted graphs"
+topic: "discrete-math"
+subtopic: "graph-theory"
+order: 3
+difficulty: "intermediate"
+prerequisites: ["graph-theory/01-graphs-basics", "graph-theory/02-bfs-dfs"]
+estimatedMinutes: 20
+tags: ["graph-theory", "dijkstra", "shortest-path", "weighted-graphs"]
+hook: "Google Maps, network routing, and game AI all use shortest-path algorithms"
+applicationAreas: ["GPS navigation", "network routing (OSPF)", "game pathfinding (A*)", "social network distance"]
+draft: false
+---
+
+import { ForceDirectedGraph } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Shortest-path problems appear constantly: load balancers routing to the nearest healthy node,
+CDNs finding the lowest-latency server, game characters navigating around obstacles.
+Dijkstra's algorithm is the canonical solution for non-negative weighted graphs.
+
+## The Problem
+
+Given a weighted graph $G = (V, E, w)$ where $w(u,v) \geq 0$, find the path from source $s$
+to every other vertex with minimum total edge weight.
+
+$$
+d(v) = \min_{\text{paths } s \to v} \sum_{(u,w) \in \text{path}} w(u,w)
+$$
+
+## Dijkstra's Algorithm
+
+**Idea:** greedily expand the closest unvisited vertex. Uses a **min-heap (priority queue)**.
+
+**Time:** $O((V + E) \log V)$ with a binary heap.
+
+<ForceDirectedGraph
+  client:visible
+  title="Dijkstra: shortest path A → D (highlighted)"
+  nodes={[
+    { id: "A", label: "A", group: 0 },
+    { id: "B", label: "B", group: 0 },
+    { id: "C", label: "C", group: 0 },
+    { id: "D", label: "D", group: 1 }
+  ]}
+  edges={[
+    { source: "A", target: "B", weight: 1 },
+    { source: "A", target: "C", weight: 4 },
+    { source: "B", target: "C", weight: 2 },
+    { source: "B", target: "D", weight: 6 },
+    { source: "C", target: "D", weight: 1 }
+  ]}
+  directed={true}
+  weighted={true}
+  highlightPath={["A", "B", "C", "D"]}
+/>
+
+```javascript
+function dijkstra(graph, start) {
+  // graph: { node: [[neighbor, weight], ...] }
+  const dist = {};
+  const visited = new Set();
+  // Min-heap: [distance, node]
+  const heap = [[0, start]];
+
+  for (const node of Object.keys(graph)) dist[node] = Infinity;
+  dist[start] = 0;
+
+  while (heap.length > 0) {
+    // Extract min (simplified — real impl uses proper min-heap)
+    heap.sort((a, b) => a[0] - b[0]);
+    const [d, u] = heap.shift();
+
+    if (visited.has(u)) continue;
+    visited.add(u);
+
+    for (const [v, weight] of graph[u] || []) {
+      const newDist = d + weight;
+      if (newDist < dist[v]) {
+        dist[v] = newDist;
+        heap.push([newDist, v]);
+      }
+    }
+  }
+  return dist;
+}
+
+// Example: road network
+const roads = {
+  A: [['B', 4], ['C', 2]],
+  B: [['D', 3], ['C', 1]],
+  C: [['B', 1], ['D', 5]],
+  D: [],
+};
+console.log(dijkstra(roads, 'A'));
+// { A: 0, B: 3, C: 2, D: 6 }
+// A→C→B→D = 2+1+3 = 6 (not A→B→D = 4+3 = 7)
+```
+
+## Algorithm Trace
+
+For the graph above, starting at `A`:
+
+| Step | Visited | dist[A] | dist[B] | dist[C] | dist[D] |
+|------|---------|---------|---------|---------|---------|
+| Init | — | 0 | ∞ | ∞ | ∞ |
+| Pop A | A | 0 | 4 | **2** | ∞ |
+| Pop C | A,C | 0 | **3** | 2 | 7 |
+| Pop B | A,C,B | 0 | 3 | 2 | **6** |
+| Pop D | A,C,B,D | 0 | 3 | 2 | 6 |
+
+## When Dijkstra Fails
+
+Dijkstra **requires non-negative weights**. For negative weights, use **Bellman-Ford** $O(VE)$.
+
+| Algorithm | Weights | Time |
+|-----------|---------|------|
+| BFS | Unweighted | $O(V+E)$ |
+| Dijkstra | Non-negative | $O((V+E)\log V)$ |
+| Bellman-Ford | Any (no negative cycles) | $O(VE)$ |
+| Floyd-Warshall | Any, all pairs | $O(V^3)$ |
+
+## Common Mistakes
+
+1. **Using Dijkstra with negative weights** — gives wrong answers; use Bellman-Ford
+2. **Not using a priority queue** — naive $O(V^2)$ scan is fine for small graphs but doesn't scale
+3. **Forgetting to skip visited nodes** — without the `visited` check, nodes get re-processed
+
+## Practice
+
+Find the shortest path from `A` to `D` in this graph:
+
+```
+A --5-- B --2-- D
+|               |
+3               1
+|               |
+C ------4------ +
+```
+
+Edges: A–B(5), A–C(3), B–D(2), C–D(1+4=use C–D directly as weight 4).
+
+Hint: there are two paths to D. Which is shorter?

@@ -1,0 +1,149 @@
+---
+title: "Conditional Probability"
+description: "P(A|B) — computing probability given evidence, the engine behind spam filters and recommendation systems"
+topic: "probability-statistics"
+subtopic: "probability"
+order: 2
+difficulty: "beginner"
+prerequisites: ["01-probability-basics"]
+estimatedMinutes: 20
+tags: ["conditional-probability", "probability", "naive-bayes", "spam-filter"]
+hook: "A spam filter computes P(spam | words) — probability given evidence"
+applicationAreas: ["spam filters", "recommendation systems", "medical diagnosis", "fraud detection"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every system that makes decisions based on observed data uses conditional probability. A spam filter asks: "Given these words, what's the probability this is spam?" A recommendation engine asks: "Given this user watched X, what's the probability they'll like Y?" A fraud detector asks: "Given this transaction pattern, what's the probability of fraud?" Conditional probability is the mathematical formalism for "reasoning under evidence."
+
+## P(A|B) Definition
+
+The **conditional probability** of $A$ given $B$ is:
+
+$$P(A \mid B) = \frac{P(A \cap B)}{P(B)}, \quad P(B) > 0$$
+
+Read this as: restrict the sample space to outcomes where $B$ occurred, then ask what fraction of those have $A$.
+
+**Example:** A database has 100 queries. 30 are slow; 20 are slow AND use a full table scan. If you know a query uses a full table scan, and 25 queries total use full scans:
+
+$$P(\text{slow} \mid \text{full scan}) = \frac{20}{25} = 0.8$$
+
+Knowing the query is a full scan dramatically changes the probability estimate from 30% to 80%.
+
+<FunctionPlotter
+  client:visible
+  title="Sigmoid: models P(spam | score)"
+  functions={[
+    { expression: "1 / (1 + Math.exp(-x))", label: "σ(x)", color: "#6366f1" }
+  ]}
+  xRange={[-6, 6]}
+  yRange={[-0.1, 1.1]}
+/>
+
+## Multiplication Rule
+
+Rearranging the definition gives the **multiplication rule**:
+
+$$P(A \cap B) = P(A \mid B) \cdot P(B)$$
+
+This is useful when you know the conditional probability and want the joint probability. Chaining it:
+
+$$P(A \cap B \cap C) = P(A \mid B \cap C) \cdot P(B \mid C) \cdot P(C)$$
+
+**Example:** Probability that three microservices all respond successfully, where each depends on the previous:
+
+$$P(\text{all succeed}) = P(C \mid A, B) \cdot P(B \mid A) \cdot P(A)$$
+
+## Law of Total Probability
+
+If events $B_1, B_2, \ldots, B_n$ partition $\Omega$ (mutually exclusive and exhaustive), then:
+
+$$P(A) = \sum_{i=1}^{n} P(A \mid B_i) \cdot P(B_i)$$
+
+**Engineering scenario:** Your service runs in three regions. Region 1 handles 50% of traffic with 1% error rate; Region 2 handles 30% with 2% error rate; Region 3 handles 20% with 3% error rate.
+
+$$P(\text{error}) = (0.01)(0.5) + (0.02)(0.3) + (0.03)(0.2) = 0.005 + 0.006 + 0.006 = 0.017$$
+
+Overall error rate: 1.7%. This decomposition by region makes root cause analysis tractable.
+
+## Independence vs Conditional Independence
+
+Events $A$ and $B$ are **independent** if $P(A \mid B) = P(A)$ — knowing $B$ tells you nothing about $A$.
+
+This is equivalent to $P(A \cap B) = P(A) \cdot P(B)$.
+
+**Conditional independence** is subtler: $A$ and $B$ may be dependent overall but independent *given* $C$:
+
+$$P(A \cap B \mid C) = P(A \mid C) \cdot P(B \mid C)$$
+
+This is the key assumption in Naive Bayes classifiers: given the class label (spam/not-spam), each word appears independently. It's "naive" because word co-occurrence obviously exists, yet the simplification works surprisingly well.
+
+## Code: Naive Bayes Classifier Sketch
+
+```javascript
+// Naive Bayes spam classifier
+// P(spam | words) ∝ P(spam) * ∏ P(word | spam)
+
+class NaiveBayesClassifier {
+  constructor() {
+    this.wordCounts = { spam: {}, ham: {} };
+    this.classCounts = { spam: 0, ham: 0 };
+    this.vocab = new Set();
+  }
+
+  train(text, label) {
+    const words = text.toLowerCase().split(/\s+/);
+    this.classCounts[label]++;
+    for (const word of words) {
+      this.vocab.add(word);
+      this.wordCounts[label][word] = (this.wordCounts[label][word] || 0) + 1;
+    }
+  }
+
+  // P(word | class) with Laplace smoothing to avoid zero probabilities
+  wordProb(word, label) {
+    const count = this.wordCounts[label][word] || 0;
+    const total = Object.values(this.wordCounts[label]).reduce((a, b) => a + b, 0);
+    return (count + 1) / (total + this.vocab.size);
+  }
+
+  classify(text) {
+    const words = text.toLowerCase().split(/\s+/);
+    const total = this.classCounts.spam + this.classCounts.ham;
+
+    // Work in log-space to avoid floating point underflow
+    let logSpam = Math.log(this.classCounts.spam / total);
+    let logHam = Math.log(this.classCounts.ham / total);
+
+    for (const word of words) {
+      logSpam += Math.log(this.wordProb(word, 'spam'));
+      logHam += Math.log(this.wordProb(word, 'ham'));
+    }
+
+    return logSpam > logHam ? 'spam' : 'ham';
+  }
+}
+
+// Usage
+const clf = new NaiveBayesClassifier();
+clf.train("buy cheap pills now", "spam");
+clf.train("free money click here", "spam");
+clf.train("meeting at 3pm tomorrow", "ham");
+clf.train("quarterly report attached", "ham");
+
+console.log(clf.classify("buy pills free"));    // spam
+console.log(clf.classify("attached report"));   // ham
+```
+
+The log-sum trick is critical in practice: multiplying many small probabilities underflows to zero; summing logs stays numerically stable.
+
+## Practice
+
+1. A/B test: 60% of users see variant A, 40% see variant B. Variant A converts at 5%, variant B at 8%. Given a user converted, what's the probability they saw variant B?
+
+2. In the Naive Bayes code above, why is Laplace smoothing (adding 1 to counts) necessary? What would happen without it if a word appears in test data but never in training data?
+
+3. Are "a request is slow" and "a request uses the cache" likely to be independent, conditionally independent given the endpoint, or neither? Explain your reasoning.

@@ -1,0 +1,70 @@
+---
+title: "Boolean Operators"
+description: "AND, OR, NOT — the building blocks of every if-statement in your code"
+topic: "discrete-math"
+subtopic: "logic"
+order: 1
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 12
+tags: ["logic", "boolean", "conditions"]
+hook: "Every if-statement you write uses Boolean algebra"
+applicationAreas: ["conditionals", "database queries", "circuit design"]
+---
+
+import { TreeLayout } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every `if`, `while`, and `&&` in your code is Boolean algebra.
+Understanding the rules lets you simplify complex conditions and catch subtle bugs.
+
+## Core Concept
+
+Boolean algebra operates on two values: **true** ($1$) and **false** ($0$).
+
+Three fundamental operators:
+
+$$
+\begin{aligned}
+\text{AND:} & \quad A \land B \\
+\text{OR:}  & \quad A \lor B \\
+\text{NOT:} & \quad \lnot A
+\end{aligned}
+$$
+
+<TreeLayout
+  client:visible
+  title="Expression Tree: (A AND B) OR (NOT C)"
+  data={{
+    name: "OR",
+    children: [
+      { name: "AND", children: [{ name: "A" }, { name: "B" }] },
+      { name: "NOT", children: [{ name: "C" }] }
+    ]
+  }}
+  height={250}
+/>
+
+## Key Properties
+
+- **Commutativity:** $A \land B = B \land A$
+- **Identity:** $A \land \text{true} = A$, $\; A \lor \text{false} = A$
+- **Complement:** $A \land \lnot A = \text{false}$, $\; A \lor \lnot A = \text{true}$
+
+## Code Example
+
+```javascript
+const a = true, b = false;
+
+console.log('AND:', a && b);   // false
+console.log('OR:', a || b);    // true
+console.log('NOT:', !a);       // false
+console.log('XOR:', a !== b);  // true (no native XOR operator)
+```
+
+## Common Mistakes
+
+1. **Confusing `=` with `===`** — `if (x = 5)` is always truthy
+2. **Operator precedence** — `!a || b` means `(!a) || b`, not `!(a || b)`
+3. **Short-circuit side effects** — `null?.value && doWork()` may silently skip `doWork()`

@@ -1,0 +1,112 @@
+---
+title: "Graph Basics"
+description: "Vertices, edges, directed and undirected graphs — the data structure behind networks"
+topic: "discrete-math"
+subtopic: "graph-theory"
+order: 1
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 15
+tags: ["graph-theory", "data-structures", "networks"]
+hook: "Social networks, file systems, routing tables — all graphs"
+applicationAreas: ["routing algorithms", "social networks", "dependency resolution", "file systems"]
+draft: false
+---
+
+import { ForceDirectedGraph } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Git's commit history is a directed acyclic graph. npm dependency trees are graphs.
+DNS resolution, network routing, and React's reconciler all use graph algorithms.
+Knowing the vocabulary lets you recognize and solve graph problems in disguise.
+
+## Core Concept
+
+A **graph** $G = (V, E)$ consists of:
+- $V$ — a set of **vertices** (nodes)
+- $E$ — a set of **edges** (connections between vertices)
+
+**Undirected graph:** edges have no direction. $(u, v) = (v, u)$.
+
+**Directed graph (digraph):** edges have direction. $(u, v) \neq (v, u)$.
+
+**Weighted graph:** each edge has a numeric weight $w(u, v)$.
+
+<ForceDirectedGraph
+  client:visible
+  title="Undirected Graph: drag nodes to explore"
+  nodes={[
+    { id: "A", label: "A", group: 0 },
+    { id: "B", label: "B", group: 0 },
+    { id: "C", label: "C", group: 0 },
+    { id: "D", label: "D", group: 1 }
+  ]}
+  edges={[
+    { source: "A", target: "B" },
+    { source: "B", target: "C" },
+    { source: "C", target: "A" },
+    { source: "B", target: "D" }
+  ]}
+/>
+
+## Key Terms
+
+- **Degree** of vertex $v$: number of edges incident to $v$
+- **Path**: sequence of vertices connected by edges, no repeats
+- **Cycle**: path that starts and ends at the same vertex
+- **Connected graph**: every vertex is reachable from every other vertex
+- **DAG**: Directed Acyclic Graph — directed, no cycles (git history, task dependencies)
+
+## Graph Representations
+
+Two common ways to store a graph in code:
+
+**Adjacency list** — efficient for sparse graphs:
+
+```javascript
+// Graph: 0→1, 0→2, 1→3, 2→3
+const adj = {
+  0: [1, 2],
+  1: [3],
+  2: [3],
+  3: [],
+};
+```
+
+**Adjacency matrix** — efficient for dense graphs or edge-weight lookups:
+
+```javascript
+// Same graph as 4×4 matrix; adj[i][j] = 1 if edge i→j exists
+const matrix = [
+  [0, 1, 1, 0],
+  [0, 0, 0, 1],
+  [0, 0, 0, 1],
+  [0, 0, 0, 0],
+];
+
+// O(1) edge lookup: matrix[0][2] === 1 (edge exists)
+```
+
+## Choosing a Representation
+
+| | Adjacency List | Adjacency Matrix |
+|---|---|---|
+| Space | $O(V + E)$ | $O(V^2)$ |
+| Edge lookup | $O(\text{degree})$ | $O(1)$ |
+| Best for | Sparse graphs | Dense graphs |
+
+Most real-world graphs (social networks, roads) are sparse → adjacency list.
+
+## Common Mistakes
+
+1. **Confusing directed vs undirected** — in a directed graph, edge A→B doesn't imply B→A
+2. **Assuming connectivity** — always check if a path exists before traversing
+3. **Off-by-one in vertex numbering** — consistently use 0-indexed or 1-indexed
+
+## Practice
+
+Given the graph with edges: `A–B, B–C, C–A, B–D`:
+1. Is this directed or undirected?
+2. What is the degree of vertex B?
+3. Does it contain a cycle?

@@ -1,0 +1,133 @@
+---
+title: "Dot Product & Projections"
+description: "Master the dot product, geometric interpretation via angles, and cosine similarity powering search engines and NLP"
+topic: "linear-algebra"
+subtopic: "vectors"
+order: 2
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 20
+tags: ["dot-product", "cosine-similarity", "vectors", "linear-algebra"]
+hook: "Cosine similarity in search engines computes a dot product — so does GPU shader lighting"
+applicationAreas: ["similarity search", "shaders/lighting", "recommendation systems", "NLP embeddings"]
+draft: false
+---
+
+import { VectorVisualizer } from '@/components/visualizations';
+
+## Why Engineers Care
+
+When Elasticsearch ranks search results, it computes cosine similarity — a dot product under the hood. When a GPU fragment shader calculates how brightly a surface is lit, it computes the dot product between the light direction and the surface normal. When a recommendation system asks "how similar are these two users?", it's often a dot product between their feature vectors. Understanding the dot product unlocks a vast class of algorithms in ML, graphics, and information retrieval.
+
+## Dot Product Formula
+
+Given two vectors $\mathbf{u}, \mathbf{v} \in \mathbb{R}^n$, the **dot product** is:
+
+$$\mathbf{u} \cdot \mathbf{v} = \sum_{i=1}^{n} u_i v_i = u_1 v_1 + u_2 v_2 + \cdots + u_n v_n$$
+
+The result is a **scalar** (a single number), not a vector.
+
+Example: $\mathbf{u} = (2, 3, -1)$, $\mathbf{v} = (4, -1, 5)$:
+
+$$\mathbf{u} \cdot \mathbf{v} = (2)(4) + (3)(-1) + (-1)(5) = 8 - 3 - 5 = 0$$
+
+These two vectors are **orthogonal** (perpendicular) because their dot product is zero.
+
+## Geometric Interpretation
+
+The dot product has a beautiful geometric identity:
+
+$$\mathbf{u} \cdot \mathbf{v} = \|\mathbf{u}\| \|\mathbf{v}\| \cos\theta$$
+
+where $\theta$ is the angle between $\mathbf{u}$ and $\mathbf{v}$.
+
+This means:
+- $\mathbf{u} \cdot \mathbf{v} > 0$: angle $< 90°$ (vectors point roughly the same direction)
+- $\mathbf{u} \cdot \mathbf{v} = 0$: angle $= 90°$ (orthogonal — independent directions)
+- $\mathbf{u} \cdot \mathbf{v} < 0$: angle $> 90°$ (vectors point roughly opposite directions)
+
+**Projection** of $\mathbf{u}$ onto $\mathbf{v}$: the scalar length of $\mathbf{u}$'s shadow cast along $\mathbf{v}$:
+
+$$\text{proj}_{\mathbf{v}} \mathbf{u} = \frac{\mathbf{u} \cdot \mathbf{v}}{\|\mathbf{v}\|^2} \mathbf{v}$$
+
+This is how you decompose a force vector into components parallel and perpendicular to a surface in physics engines.
+
+<VectorVisualizer
+  client:visible
+  title="Dot Product: Angle Between Vectors"
+  vectors={[
+    { tip: [4, 1], label: "a" },
+    { tip: [1, 3], label: "b" }
+  ]}
+  range={5}
+/>
+
+## Cosine Similarity
+
+Dividing the dot product by both magnitudes isolates the angle — this is **cosine similarity**:
+
+$$\text{cos\_sim}(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u} \cdot \mathbf{v}}{\|\mathbf{u}\| \|\mathbf{v}\|} = \cos\theta$$
+
+Range: $[-1, 1]$
+- $1$: identical direction (same meaning in NLP embeddings)
+- $0$: orthogonal (completely unrelated)
+- $-1$: opposite direction (antonyms in word embeddings)
+
+Cosine similarity is **magnitude-invariant** — it ignores how long the vectors are. This makes it ideal for text where document length shouldn't affect relevance scoring.
+
+## Code Example
+
+```javascript
+// Dot product, projection, and cosine similarity
+
+function dot(u, v) {
+  if (u.length !== v.length) throw new Error('Dimension mismatch');
+  return u.reduce((sum, ui, i) => sum + ui * v[i], 0);
+}
+
+function magnitude(v) {
+  return Math.sqrt(dot(v, v));
+}
+
+function cosineSimilarity(u, v) {
+  const magProduct = magnitude(u) * magnitude(v);
+  if (magProduct === 0) throw new Error('Cannot compare zero vector');
+  return dot(u, v) / magProduct;
+}
+
+function project(u, onto) {
+  // Vector projection of u onto `onto`
+  const scalar = dot(u, onto) / dot(onto, onto);
+  return onto.map(x => x * scalar);
+}
+
+// Similarity search example: find the most similar document embedding
+const query       = [0.2, 0.8, 0.1, 0.5];
+const documents   = [
+  { id: 'doc1', embedding: [0.9, 0.1, 0.2, 0.3] },
+  { id: 'doc2', embedding: [0.1, 0.7, 0.2, 0.6] },  // ← should rank highest
+  { id: 'doc3', embedding: [0.5, 0.5, 0.5, 0.0] },
+];
+
+const ranked = documents
+  .map(doc => ({
+    id: doc.id,
+    score: cosineSimilarity(query, doc.embedding),
+  }))
+  .sort((a, b) => b.score - a.score);
+
+console.log('Ranked results:', ranked);
+// doc2 scores highest — most similar direction to query
+
+// Lighting example (Lambertian shading)
+const lightDir   = [0, 1, 0];   // light coming from above (unit vector)
+const surfaceNormal = [0, 0.8, 0.6]; // tilted surface normal (unit vector)
+const brightness = Math.max(0, dot(lightDir, surfaceNormal));
+console.log('Surface brightness:', brightness.toFixed(3)); // 0.800
+```
+
+## Practice
+
+1. Compute $\mathbf{a} \cdot \mathbf{b}$ for $\mathbf{a} = (1, 2, 3)$ and $\mathbf{b} = (4, -5, 6)$. Are they orthogonal?
+2. What angle (in degrees) separates $\mathbf{u} = (1, 0)$ and $\mathbf{v} = (0, 1)$? What about $\mathbf{u} = (1, 0)$ and $\mathbf{v} = (1, 1)$?
+3. Two user preference vectors: user A = $(1, 0, 1, 0, 1)$, user B = $(1, 1, 1, 0, 0)$. What is their cosine similarity? Should they receive similar recommendations?

@@ -1,0 +1,131 @@
+---
+title: "Derivatives Fundamentals"
+description: "Master derivatives — the mathematical engine behind gradient descent, physics simulation, and optimization"
+topic: "calculus"
+subtopic: "derivatives"
+order: 2
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 20
+tags: ["derivatives", "gradient-descent", "calculus", "optimization"]
+hook: "Gradient descent — the engine of ML training — is literally computing derivatives"
+applicationAreas: ["gradient descent", "optimization", "physics simulation", "rate of change"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every time a neural network learns, it computes derivatives. Gradient descent — the algorithm that trains virtually every modern ML model — moves parameters in the direction of the negative derivative of the loss function. Physics engines compute velocity as the derivative of position and acceleration as the derivative of velocity. Game AI uses derivatives to find optimal strategies. Rate limiting, traffic analysis, and performance profiling all reason about rates of change. The derivative is the mathematical tool for "how fast is this changing?"
+
+## Slope as Rate of Change
+
+The **slope** of a line between two points $(x_1, y_1)$ and $(x_2, y_2)$ is:
+
+$$m = \frac{y_2 - y_1}{x_2 - x_1} = \frac{\Delta y}{\Delta x}$$
+
+A derivative generalizes this to curves: it gives the slope at a single point, which tells you the instantaneous rate of change.
+
+**Physical intuition:**
+- Position $s(t)$ → derivative $s'(t) = v(t)$ is velocity
+- Velocity $v(t)$ → derivative $v'(t) = a(t)$ is acceleration
+- Loss function $L(\theta)$ → derivative $L'(\theta)$ tells you which direction increases loss fastest
+
+<FunctionPlotter
+  client:visible
+  title="f(x) = x² — slope increases as x grows"
+  functions={[
+    { expression: "x * x", label: "x²", color: "#6366f1" },
+    { expression: "a * x", label: "tangent line", color: "#ef4444" }
+  ]}
+  parameters={[
+    { name: "a", min: -4, max: 4, default: 2, step: 0.1 }
+  ]}
+  xRange={[-4, 4]}
+  yRange={[-2, 10]}
+/>
+
+## Limit Definition of the Derivative
+
+The derivative of $f$ at point $x$ is defined as:
+
+$$f'(x) = \lim_{h \to 0} \frac{f(x + h) - f(x)}{h}$$
+
+This is the slope of the secant line as the second point gets infinitely close to the first — the "instantaneous" slope.
+
+**Example:** Find the derivative of $f(x) = x^2$:
+
+$$f'(x) = \lim_{h \to 0} \frac{(x+h)^2 - x^2}{h} = \lim_{h \to 0} \frac{2xh + h^2}{h} = \lim_{h \to 0} (2x + h) = 2x$$
+
+So $\frac{d}{dx}[x^2] = 2x$. At $x = 3$, the slope is $6$.
+
+## Differentiation Rules
+
+You rarely use the limit definition directly. These rules handle most cases:
+
+**Power rule:** $\frac{d}{dx}[x^n] = nx^{n-1}$
+
+**Sum rule:** $\frac{d}{dx}[f + g] = f' + g'$
+
+**Product rule:** $\frac{d}{dx}[f \cdot g] = f'g + fg'$
+
+**Quotient rule:** $\frac{d}{dx}\left[\frac{f}{g}\right] = \frac{f'g - fg'}{g^2}$
+
+**Chain rule (preview):** $\frac{d}{dx}[f(g(x))] = f'(g(x)) \cdot g'(x)$
+
+## Common Derivatives Table
+
+| Function | Derivative |
+|----------|-----------|
+| $c$ (constant) | $0$ |
+| $x^n$ | $nx^{n-1}$ |
+| $e^x$ | $e^x$ |
+| $\ln x$ | $\frac{1}{x}$ |
+| $\sin x$ | $\cos x$ |
+| $\cos x$ | $-\sin x$ |
+| $\sigma(x) = \frac{1}{1+e^{-x}}$ (sigmoid) | $\sigma(x)(1 - \sigma(x))$ |
+
+The sigmoid derivative is particularly important — it appears in every neural network layer that uses sigmoid activation.
+
+## Code: Numerical Derivative in JavaScript
+
+In practice, ML frameworks compute derivatives analytically. But you can always approximate numerically using the limit definition:
+
+```javascript
+// Numerical derivative using central difference (more accurate than forward difference)
+function derivative(f, x, h = 1e-7) {
+  return (f(x + h) - f(x - h)) / (2 * h);
+}
+
+// Test: derivative of x^2 should be 2x
+const square = x => x * x;
+console.log(derivative(square, 3));   // ≈ 6.0  (expect 2*3 = 6)
+console.log(derivative(square, 5));   // ≈ 10.0 (expect 2*5 = 10)
+
+// Test: derivative of sin(x) should be cos(x)
+console.log(derivative(Math.sin, 0));             // ≈ 1.0 (cos(0) = 1)
+console.log(derivative(Math.sin, Math.PI / 2));   // ≈ 0.0 (cos(π/2) = 0)
+
+// Simple gradient descent on f(x) = x^2 (minimum at x=0)
+function gradientDescent(f, startX, learningRate = 0.1, steps = 50) {
+  let x = startX;
+  for (let i = 0; i < steps; i++) {
+    const grad = derivative(f, x);
+    x = x - learningRate * grad; // step opposite to gradient
+  }
+  return x;
+}
+
+console.log(gradientDescent(square, 10)); // ≈ 0 (found minimum)
+
+// Loss function: (x - 3)^2, minimum at x=3
+const loss = x => (x - 3) ** 2;
+console.log(gradientDescent(loss, 0)); // ≈ 3.0
+```
+
+## Practice
+
+1. Use the power rule to find $f'(x)$ for $f(x) = 3x^4 - 2x^2 + 5$.
+2. The position of an object is $s(t) = t^3 - 6t^2 + 9t$. Find the velocity $v(t) = s'(t)$ and determine when the object is at rest (velocity = 0).
+3. Why does gradient descent subtract the gradient rather than add it? What would happen if you added the gradient?

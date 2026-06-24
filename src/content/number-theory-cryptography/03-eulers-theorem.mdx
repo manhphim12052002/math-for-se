@@ -1,0 +1,153 @@
+---
+title: "Euler's Theorem"
+description: "Euler's totient function and the theorem that makes RSA encryption mathematically reversible"
+topic: "number-theory-cryptography"
+subtopic: "number-theory"
+order: 3
+difficulty: "intermediate"
+prerequisites: ["01-modular-arithmetic", "02-prime-numbers-and-gcd"]
+estimatedMinutes: 25
+tags: ["eulers-theorem", "totient", "number-theory", "RSA", "modular-inverse"]
+hook: "Euler's theorem is the mathematical core of RSA — it's why encryption is reversible"
+applicationAreas: ["RSA correctness proof", "Diffie-Hellman", "modular inverse", "cryptographic protocols"]
+draft: false
+---
+
+import { NumberLine } from '@/components/visualizations';
+
+## Why Engineers Care
+
+RSA encryption raises a message $m$ to the power $e$ modulo $n$. Decryption raises the ciphertext to the power $d$ modulo $n$ and gets back $m$. That sounds like magic — how can exponentiating twice undo itself? The answer is **Euler's theorem**. Without it, RSA has no mathematical guarantee of correctness, and you would be trusting security theatre.
+
+Euler's theorem also gives you modular inverses, which appear in Chinese Remainder Theorem optimisations, calendar calculations, and competitive programming.
+
+## Euler's Totient Function φ(n)
+
+$\varphi(n)$ (phi of $n$) counts how many integers from 1 to $n$ are **coprime** to $n$:
+
+$$\varphi(n) = |\{k : 1 \le k \le n,\ \gcd(k, n) = 1\}|$$
+
+**For a prime $p$:** every integer from 1 to $p-1$ is coprime to $p$, so $\varphi(p) = p - 1$.
+
+**For $n = p \cdot q$ where $p, q$ are distinct primes:**
+
+$$\varphi(pq) = (p-1)(q-1)$$
+
+This product form is exactly what RSA uses. For example, $\varphi(15) = \varphi(3 \cdot 5) = 2 \times 4 = 8$.
+
+**General formula** for $n = p_1^{e_1} p_2^{e_2} \cdots$:
+
+$$\varphi(n) = n \prod_{p \mid n} \left(1 - \frac{1}{p}\right)$$
+
+<NumberLine
+  client:visible
+  title="φ(12) = 4: numbers coprime to 12"
+  range={[0, 12]}
+  points={[
+    { value: 1, label: "1", color: "green" },
+    { value: 5, label: "5", color: "green" },
+    { value: 7, label: "7", color: "green" },
+    { value: 11, label: "11", color: "green" },
+    { value: 2, label: "2", color: "red" },
+    { value: 3, label: "3", color: "red" },
+    { value: 4, label: "4", color: "red" },
+    { value: 6, label: "6", color: "red" },
+    { value: 8, label: "8", color: "red" },
+    { value: 9, label: "9", color: "red" },
+    { value: 10, label: "10", color: "red" }
+  ]}
+/>
+
+## Euler's Theorem
+
+If $\gcd(a, n) = 1$ (i.e., $a$ and $n$ are coprime), then:
+
+$$a^{\varphi(n)} \equiv 1 \pmod{n}$$
+
+This means raising $a$ to the power $\varphi(n)$ always yields 1 mod $n$ — a "reset" in modular exponentiation cycles.
+
+**Consequence for exponents:** if $e \cdot d \equiv 1 \pmod{\varphi(n)}$, then:
+
+$$a^{e \cdot d} = a^{1 + k\varphi(n)} = a \cdot (a^{\varphi(n)})^k \equiv a \cdot 1^k = a \pmod{n}$$
+
+That is precisely why RSA decryption recovers the original message.
+
+## Fermat's Little Theorem
+
+When $n = p$ is prime, Euler's theorem reduces to **Fermat's little theorem**:
+
+$$a^{p-1} \equiv 1 \pmod{p} \quad \text{for } \gcd(a, p) = 1$$
+
+Equivalently: $a^p \equiv a \pmod{p}$.
+
+This is used in **Miller–Rabin primality testing** and in computing modular inverses: since $a^{p-1} \equiv 1$, we get $a \cdot a^{p-2} \equiv 1$, so $a^{-1} \equiv a^{p-2} \pmod{p}$.
+
+## Modular Inverse
+
+The **modular inverse** of $a$ modulo $n$ is the value $x$ such that:
+
+$$a \cdot x \equiv 1 \pmod{n}$$
+
+It exists if and only if $\gcd(a, n) = 1$.
+
+Two ways to compute it:
+
+1. **Extended Euclidean algorithm** — works for any $n$, $O(\log n)$
+2. **Fermat's little theorem** — only when $n$ is prime: $a^{-1} \equiv a^{n-2} \pmod{n}$
+
+Modular inverses are used in RSA to compute the private exponent $d$ from the public exponent $e$: find $d$ such that $e \cdot d \equiv 1 \pmod{\varphi(n)}$.
+
+## Code Example — Fast Modular Exponentiation
+
+Computing $a^b \bmod n$ naively requires $b$ multiplications. **Repeated squaring** does it in $O(\log b)$ steps by exploiting:
+
+$$a^b = \begin{cases} (a^{b/2})^2 & \text{if } b \text{ is even} \\ a \cdot a^{b-1} & \text{if } b \text{ is odd} \end{cases}$$
+
+```javascript
+// Fast modular exponentiation: computes (base^exp) % mod
+// O(log exp) time — handles arbitrarily large exponents
+function modPow(base, exp, mod) {
+  if (mod === 1n) return 0n;
+  let result = 1n;
+  base = base % mod;
+  while (exp > 0n) {
+    if (exp % 2n === 1n) {
+      result = (result * base) % mod;
+    }
+    exp = exp / 2n;        // integer division
+    base = (base * base) % mod;
+  }
+  return result;
+}
+
+// Euler's totient for n = p*q (distinct primes)
+function totientSemiprime(p, q) {
+  return (p - 1n) * (q - 1n);
+}
+
+// Modular inverse via Fermat's little theorem (p must be prime)
+function modInversePrime(a, p) {
+  return modPow(a, p - 2n, p);
+}
+
+// Demo: verify Euler's theorem for a=3, n=10 (phi(10)=4)
+const a = 3n, n = 10n;
+console.log(modPow(a, 4n, n)); // 3^4 mod 10 = 81 mod 10 = 1 ✓
+
+// Demo: modular inverse of 3 mod 7
+console.log(modInversePrime(3n, 7n)); // 5, because 3*5=15≡1 (mod 7) ✓
+
+// Demo: RSA key relationship — e*d ≡ 1 (mod φ(n))
+const p = 61n, q = 53n;
+const phiN = totientSemiprime(p, q); // 3120
+const e = 17n;
+const d = modInversePrime(e, phiN);  // works because phiN happens to be prime here
+// In general use Extended Euclidean for non-prime modulus
+console.log((e * d) % phiN); // should be 1
+```
+
+## Practice
+
+1. Compute $\varphi(21)$ by listing all integers from 1 to 21 that are coprime to 21, then verify using the formula $\varphi(pq) = (p-1)(q-1)$.
+2. Use Fermat's little theorem to compute $7^{100} \bmod 11$ without a calculator.
+3. Find the modular inverse of 5 modulo 13. Verify your answer by checking that $5 \cdot x \equiv 1 \pmod{13}$.

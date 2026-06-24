@@ -1,0 +1,16 @@
+title: Algorithm Complexity
+description: Big-O notation, time complexity, and space-time tradeoffs for efficient code
+icon: "⚡"
+order: 2
+color: "#f59e0b"
+estimatedHours: 8
+subtopics:
+  - slug: big-o
+    title: Big-O Notation
+    conceptCount: 2
+  - slug: time-complexity
+    title: Time Complexity
+    conceptCount: 2
+  - slug: space-complexity
+    title: Space Complexity
+    conceptCount: 2

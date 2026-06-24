@@ -1,0 +1,146 @@
+---
+title: "Modular Arithmetic"
+description: "The mathematics of remainders — foundation for hash tables, ring buffers, and all of modern cryptography"
+topic: "number-theory-cryptography"
+subtopic: "number-theory"
+order: 1
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 15
+tags: ["modular-arithmetic", "number-theory", "hash-tables", "cryptography"]
+hook: "Hash tables, cyclic buffers, and clock arithmetic all run on modular math"
+applicationAreas: ["hash tables", "ring buffers", "calendars", "checksums", "cryptography"]
+draft: false
+---
+
+import { NumberLine } from '@/components/visualizations';
+
+## Why Engineers Care
+
+When you write `index = hash(key) % tableSize`, you are using modular arithmetic. When a ring buffer wraps its write pointer back to position 0, that's modular arithmetic. Every AES encryption round, every RSA key exchange, every checksum — all built on the same idea: arithmetic that wraps around after reaching a fixed value called the **modulus**.
+
+Understanding modular arithmetic unlocks your ability to reason about these systems and debug them when they break.
+
+## The Mod Operation
+
+`a mod n` (written `a % n` in most languages) returns the **remainder** when you divide `a` by `n`.
+
+$$a = q \cdot n + r \quad \text{where } 0 \le r < n$$
+
+Examples:
+- $17 \mod 5 = 2$ because $17 = 3 \times 5 + 2$
+- $20 \mod 4 = 0$ because $20 = 5 \times 4 + 0$
+- $7 \mod 10 = 7$ because $7 = 0 \times 10 + 7$
+
+Think of a 12-hour clock: after 12, it wraps back to 1. If it is 10 o'clock now, in 5 hours it will be $( 10 + 5 ) \mod 12 = 3$.
+
+<NumberLine
+  client:visible
+  title="Mod 5: numbers with the same remainder"
+  range={[0, 20]}
+  points={[
+    { value: 2, label: "2", color: "blue" },
+    { value: 7, label: "7", color: "blue" },
+    { value: 12, label: "12", color: "blue" },
+    { value: 17, label: "17", color: "blue" },
+    { value: 5, label: "5", color: "green" },
+    { value: 10, label: "10", color: "green" },
+    { value: 15, label: "15", color: "green" },
+    { value: 20, label: "20", color: "green" }
+  ]}
+/>
+
+## Congruence Relation
+
+Two numbers $a$ and $b$ are **congruent modulo n** when they have the same remainder:
+
+$$a \equiv b \pmod{n} \iff n \mid (a - b)$$
+
+For example, $17 \equiv 2 \pmod{5}$ because $5 \mid (17 - 2) = 15$.
+
+Congruence is an equivalence relation — it is reflexive, symmetric, and transitive. This allows us to substitute congruent values freely in calculations.
+
+## Arithmetic Properties
+
+Modular arithmetic preserves addition, subtraction, and multiplication:
+
+$$\begin{aligned}
+(a + b) \bmod n &= ((a \bmod n) + (b \bmod n)) \bmod n \\
+(a \cdot b) \bmod n &= ((a \bmod n) \cdot (b \bmod n)) \bmod n
+\end{aligned}$$
+
+This is the **critical insight** for cryptography: you can reduce numbers at each step to avoid working with astronomically large integers.
+
+**Modular exponentiation** follows the same rule:
+
+$$a^k \bmod n = \prod_{i=1}^{k} a \bmod n$$
+
+In practice you use fast exponentiation (repeated squaring) — computing $a^{1000000} \bmod n$ stays cheap because you reduce at every squaring step.
+
+## Applications in Engineering
+
+**Hash table indexing** — map any key to a valid bucket index:
+
+```
+bucket = hashCode(key) % tableSize
+```
+
+Choosing a prime `tableSize` minimises clustering by reducing common factors.
+
+**Cyclic / ring buffers** — wrap write and read pointers without branching:
+
+```
+writePtr = (writePtr + 1) % bufferSize
+```
+
+No `if (writePtr >= bufferSize) writePtr = 0;` needed.
+
+**Day-of-week arithmetic** — what day is 100 days from Tuesday (day 2)?
+
+$$( 2 + 100 ) \bmod 7 = 102 \bmod 7 = 4 \quad \text{(Thursday)}$$
+
+**Checksums** — Luhn algorithm, CRC, and ISBN all use modular sums to detect transcription errors.
+
+## Code Example — Ring Buffer
+
+```javascript
+class RingBuffer {
+  constructor(capacity) {
+    this.buf = new Array(capacity).fill(null);
+    this.capacity = capacity;
+    this.readPtr = 0;
+    this.writePtr = 0;
+    this.size = 0;
+  }
+
+  enqueue(value) {
+    if (this.size === this.capacity) throw new Error('Buffer full');
+    this.buf[this.writePtr] = value;
+    // Modular wrap-around — no if-branch needed
+    this.writePtr = (this.writePtr + 1) % this.capacity;
+    this.size++;
+  }
+
+  dequeue() {
+    if (this.size === 0) throw new Error('Buffer empty');
+    const value = this.buf[this.readPtr];
+    this.readPtr = (this.readPtr + 1) % this.capacity;
+    this.size--;
+    return value;
+  }
+}
+
+const buf = new RingBuffer(4);
+buf.enqueue('a'); buf.enqueue('b'); buf.enqueue('c');
+console.log(buf.dequeue()); // 'a'
+buf.enqueue('d'); buf.enqueue('e');
+console.log(buf.dequeue()); // 'b'
+```
+
+The write pointer wraps seamlessly: after position 3 comes position 0.
+
+## Practice
+
+1. Compute $2^{10} \bmod 7$ without a calculator (hint: use repeated squaring and reduce at each step).
+2. A hash table has 16 buckets. Keys hash to values 42, 99, and 128. Which bucket does each land in?
+3. If today is Wednesday (day 3, where Sunday = 0), what day of the week is it 365 days from now? (Hint: $365 \bmod 7$.)

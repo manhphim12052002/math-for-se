@@ -1,0 +1,120 @@
+---
+title: "Big-O Notation"
+description: "The standard language for comparing algorithm efficiency, ignoring hardware and constants"
+topic: "algorithm-complexity"
+subtopic: "big-o"
+order: 1
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 15
+tags: ["big-o", "complexity", "performance", "algorithms"]
+hook: "The language every engineer uses to compare algorithm speed"
+applicationAreas: ["algorithm selection", "code reviews", "system design", "interview preparation"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+When someone says "that's O(n²), we can't ship it," they mean the algorithm will become
+unbearably slow as data grows. Big-O is how engineers compare solutions independent of
+hardware, language, or constants — it describes growth rate as input size approaches infinity.
+
+## Core Concept
+
+Big-O describes an upper bound on how a function grows.
+
+**Formal definition:** $f(n) = O(g(n))$ means there exist constants $c > 0$ and $n_0$ such that:
+
+$$
+f(n) \leq c \cdot g(n) \quad \text{for all } n \geq n_0
+$$
+
+**Intuitive meaning:** for large enough $n$, $g(n)$ (scaled by some constant) always dominates $f(n)$.
+
+<FunctionPlotter
+  client:visible
+  title="Growth Rates: O(n) vs O(n²)"
+  functions={[
+    { expression: "a * x", label: "O(n)", color: "#10b981" },
+    { expression: "x * x", label: "O(n²)", color: "#ef4444" }
+  ]}
+  parameters={[
+    { name: "a", min: 1, max: 10, default: 1, step: 0.5 }
+  ]}
+  xRange={[0, 10]}
+  yRange={[0, 50]}
+/>
+
+## Dropping Constants and Lower Terms
+
+Big-O ignores constants and lower-order terms because they become irrelevant at scale:
+
+$$
+3n^2 + 100n + 42 = O(n^2)
+$$
+
+| Expression | Big-O |
+|-----------|-------|
+| $5n + 3$ | $O(n)$ |
+| $\frac{n^2}{2} + 100n$ | $O(n^2)$ |
+| $\log_2 n + 50$ | $O(\log n)$ |
+| $2^n + n^{100}$ | $O(2^n)$ |
+
+## Counting Operations
+
+```javascript
+// O(1) — constant time regardless of input size
+function getFirst(arr) {
+  return arr[0];
+}
+
+// O(n) — one pass through the array
+function findMax(arr) {
+  let max = -Infinity;
+  for (const x of arr) {  // n iterations
+    if (x > max) max = x;
+  }
+  return max;
+}
+
+// O(n²) — nested loops over same input
+function hasDuplicate(arr) {
+  for (let i = 0; i < arr.length; i++) {        // n iterations
+    for (let j = i + 1; j < arr.length; j++) {  // up to n iterations
+      if (arr[i] === arr[j]) return true;
+    }
+  }
+  return false;
+}
+```
+
+## Key Rules
+
+1. **Drop constants:** $O(2n) = O(n)$
+2. **Drop lower terms:** $O(n^2 + n) = O(n^2)$
+3. **Sequential steps add:** $O(n) + O(m) = O(n + m)$
+4. **Nested steps multiply:** a loop inside a loop → $O(n \cdot m)$
+
+## Common Mistakes
+
+1. **Confusing O with Θ (Theta)** — Big-O is an upper bound, not an exact bound; `findMax` is also $O(n^3)$ (technically correct but useless)
+2. **Ignoring the constant in practice** — $O(n)$ with $c = 10^6$ can be slower than $O(n^2)$ with $c = 1$ for small $n$
+3. **Measuring wall-clock time** — that's benchmarking, not complexity analysis
+
+## Practice
+
+What is the Big-O complexity of this function?
+
+```javascript
+function countPairs(arr) {
+  let count = 0;
+  for (let i = 0; i < arr.length; i++) {
+    for (let j = 0; j < arr.length; j++) {
+      if (arr[i] !== arr[j]) count++;
+    }
+  }
+  return count;
+}
+```

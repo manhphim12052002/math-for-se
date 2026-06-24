@@ -1,0 +1,147 @@
+---
+title: "Numerical Integration"
+description: "Trapezoidal rule, Simpson's rule, and Monte Carlo integration — approximating integrals computers can't solve analytically"
+topic: "calculus"
+subtopic: "integrals"
+order: 6
+difficulty: "intermediate"
+prerequisites: ["01-limits-and-continuity", "02-derivatives-fundamentals", "05-integrals-fundamentals"]
+estimatedMinutes: 25
+tags: ["numerical-integration", "simpson-rule", "calculus", "scientific-computing"]
+hook: "No closed-form integral? Computers approximate — Simpson's rule powers physics engines and finance"
+applicationAreas: ["physics engines", "financial modeling", "scientific computing", "rendering Monte Carlo"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Most real-world integrals have no closed-form solution. The normal distribution's CDF $\int_{-\infty}^x \frac{1}{\sqrt{2\pi}}e^{-t^2/2}\, dt$ has no antiderivative expressible in elementary functions — every stats library computes it numerically. Physics engines integrate equations of motion that may include drag, friction, and collision impulses that resist analytic treatment. Financial models price options by integrating complex payoff functions. Ray tracers compute lighting by integrating over hemisphere directions. Numerical integration turns these intractable problems into solvable loops.
+
+## Trapezoidal Rule
+
+Instead of rectangles, use trapezoids — they fit curves more snugly. The area of a trapezoid with parallel sides $f(x_i)$ and $f(x_{i+1})$ and width $\Delta x$ is:
+
+$$\frac{\Delta x}{2}[f(x_i) + f(x_{i+1})]$$
+
+Summing across $n$ intervals from $a$ to $b$ (with $\Delta x = \frac{b-a}{n}$):
+
+$$\int_a^b f(x)\, dx \approx \frac{\Delta x}{2}\left[f(x_0) + 2f(x_1) + 2f(x_2) + \cdots + 2f(x_{n-1}) + f(x_n)\right]$$
+
+**Error:** $O(\Delta x^2)$ per interval, $O(1/n^2)$ overall. Doubling $n$ cuts error by factor 4.
+
+**Example:** $\int_0^1 e^x\, dx \approx 1.7183$ (exact: $e - 1 \approx 1.7183$). With $n=10$, trapezoidal gives $\approx 1.7196$ (error $\approx 0.08\%$).
+
+<FunctionPlotter
+  client:visible
+  title="Compare: sin(x) — area under the curve"
+  functions={[
+    { expression: "Math.sin(x)", label: "sin(x)", color: "#6366f1" },
+    { expression: "Math.cos(x)", label: "cos(x) (derivative)", color: "#10b981" }
+  ]}
+  xRange={[-4, 4]}
+  yRange={[-1.5, 1.5]}
+/>
+
+## Simpson's Rule
+
+Simpson's rule fits a quadratic (parabola) through each pair of intervals instead of a line, giving much higher accuracy:
+
+$$\int_a^b f(x)\, dx \approx \frac{\Delta x}{3}\left[f(x_0) + 4f(x_1) + 2f(x_2) + 4f(x_3) + \cdots + 4f(x_{n-1}) + f(x_n)\right]$$
+
+The pattern of coefficients is $1, 4, 2, 4, 2, \ldots, 4, 1$ (requires $n$ even).
+
+**Error:** $O(\Delta x^4)$ overall — dramatically better than trapezoidal. Doubling $n$ cuts error by factor 16. For smooth functions, Simpson's rule with $n=100$ is often as accurate as trapezoidal with $n=10{,}000$.
+
+**Intuition:** A parabola captures curvature that a straight line misses. Most smooth engineering functions behave parabolically at small scales.
+
+## Error Analysis
+
+| Method | Error order | Doubles $n$ → error |
+|--------|------------|---------------------|
+| Riemann (rectangle) | $O(1/n)$ | halved |
+| Trapezoidal | $O(1/n^2)$ | quartered |
+| Simpson's | $O(1/n^4)$ | reduced ×16 |
+| Gaussian quadrature | $O(1/n^{2k})$ | varies |
+
+For a given tolerance, choosing a higher-order method means far fewer function evaluations — critical when each evaluation is expensive (e.g., a physics simulation step).
+
+## Monte Carlo Integration
+
+For high-dimensional integrals, deterministic rules become impractical — a 10-dimensional grid with 100 points per dimension needs $10^{20}$ evaluations. Monte Carlo sidesteps this by sampling randomly.
+
+To estimate $\int_a^b f(x)\, dx$: draw $N$ random samples $x_i \sim \text{Uniform}(a, b)$ and compute:
+
+$$\int_a^b f(x)\, dx \approx \frac{b - a}{N} \sum_{i=1}^N f(x_i)$$
+
+**Error:** $O(1/\sqrt{N})$ — independent of dimension. Quadrupling samples halves the error.
+
+**Why path tracing uses it:** Integrating light over all directions in a hemisphere is a 2D integral that also depends on scene geometry and material BRDFs — hundreds of dimensions effectively. Monte Carlo handles this where grids cannot.
+
+**Importance sampling** improves Monte Carlo by sampling more from regions where $f(x)$ is large, reducing variance without increasing sample count.
+
+## Code: Simpson's Rule in JavaScript
+
+```javascript
+// Trapezoidal rule
+function trapezoid(f, a, b, n = 1000) {
+  const dx = (b - a) / n;
+  let sum = 0.5 * (f(a) + f(b));
+  for (let i = 1; i < n; i++) {
+    sum += f(a + i * dx);
+  }
+  return sum * dx;
+}
+
+// Simpson's rule (n must be even)
+function simpsons(f, a, b, n = 1000) {
+  if (n % 2 !== 0) n++; // ensure even
+  const dx = (b - a) / n;
+  let sum = f(a) + f(b);
+  for (let i = 1; i < n; i++) {
+    const x = a + i * dx;
+    sum += (i % 2 === 0 ? 2 : 4) * f(x);
+  }
+  return (dx / 3) * sum;
+}
+
+// Monte Carlo integration
+function monteCarlo(f, a, b, samples = 100000) {
+  let sum = 0;
+  for (let i = 0; i < samples; i++) {
+    const x = a + Math.random() * (b - a);
+    sum += f(x);
+  }
+  return ((b - a) * sum) / samples;
+}
+
+// Test: integral of x^2 from 0 to 3 = 9
+const f = x => x ** 2;
+console.log('Trapezoidal:', trapezoid(f, 0, 3, 100).toFixed(6));  // ≈ 9.000900
+console.log("Simpson's:  ", simpsons(f, 0, 3, 100).toFixed(6));   // ≈ 9.000000
+console.log('Monte Carlo:', monteCarlo(f, 0, 3).toFixed(4));       // ≈ 9.00 (noisy)
+
+// Normal CDF at z=1.96 (should be ≈ 0.9750)
+const normalPDF = x => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+const cdf196 = 0.5 + simpsons(normalPDF, 0, 1.96, 1000);
+console.log(`P(Z <= 1.96) = ${cdf196.toFixed(4)}`); // ≈ 0.9750
+
+// Estimate π using Monte Carlo (points in unit square, check if inside unit circle)
+function estimatePi(samples = 1_000_000) {
+  let inside = 0;
+  for (let i = 0; i < samples; i++) {
+    const x = Math.random();
+    const y = Math.random();
+    if (x * x + y * y <= 1) inside++;
+  }
+  return 4 * inside / samples;
+}
+console.log(`π ≈ ${estimatePi().toFixed(4)}`); // ≈ 3.1416
+```
+
+## Practice
+
+1. Estimate $\int_0^{\pi} \sin(x)\, dx$ using Simpson's rule with $n = 4$ intervals. Compare to the exact value of $2$.
+2. Monte Carlo integration of a 10-dimensional function with $N = 10^6$ samples has error $O(1/\sqrt{N}) \approx 0.001$. How many samples would a 10-dimensional trapezoidal grid with the same 0.001 error require? (Hint: trapezoidal needs $n$ points per dimension.)
+3. In the `estimatePi` function above, why does the formula $4 \times \frac{\text{inside}}{N}$ give an estimate of $\pi$? Derive the relationship geometrically.

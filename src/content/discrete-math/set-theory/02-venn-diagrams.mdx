@@ -1,0 +1,103 @@
+---
+title: "Venn Diagrams"
+description: "Visualize set relationships and SQL JOIN types with overlapping circles"
+topic: "discrete-math"
+subtopic: "set-theory"
+order: 2
+difficulty: "beginner"
+prerequisites: ["set-theory/01-set-operations"]
+estimatedMinutes: 10
+tags: ["set-theory", "venn-diagrams", "visualization", "SQL-joins"]
+hook: "Every SQL JOIN type has a direct Venn diagram representation"
+applicationAreas: ["database design", "data analysis", "teaching", "documentation"]
+draft: false
+---
+
+import { VennDiagram } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Venn diagrams make abstract set relationships concrete. They're the standard way to
+explain SQL JOINs to non-technical stakeholders and to reason about data overlap.
+
+## Core Concept
+
+A Venn diagram uses overlapping circles to show set membership and relationships.
+
+For sets $A$ and $B$:
+- Left-only region: $A \setminus B$ (in A, not B)
+- Overlap region: $A \cap B$ (in both)
+- Right-only region: $B \setminus A$ (in B, not A)
+- Combined: $A \cup B$ (everything in either)
+
+<VennDiagram
+  client:visible
+  title="Venn Diagram: A, B, and their regions"
+  setA="A"
+  setB="B"
+  highlight="none"
+  interactive={true}
+/>
+
+## SQL JOIN Visualization
+
+```
+A (left table)  B (right table)
+
+ ┌────┐  ┌────┐
+ │ A  │  │  B │
+ │only│∩ │only│
+ └────┘  └────┘
+
+LEFT JOIN   = left circle + overlap
+INNER JOIN  = overlap only
+RIGHT JOIN  = right circle + overlap
+FULL JOIN   = entire area of both circles
+LEFT EXCL.  = left circle only (WHERE B IS NULL)
+```
+
+## Three-Set Diagrams
+
+With three sets $A$, $B$, $C$, there are $2^3 - 1 = 7$ non-empty regions:
+- $A$ only, $B$ only, $C$ only
+- $A \cap B$ only, $A \cap C$ only, $B \cap C$ only
+- $A \cap B \cap C$
+
+This scales to: $n$ sets → up to $2^n - 1$ distinct regions.
+
+## Code Example
+
+```javascript
+// Representing sets as arrays with overlap detection
+function vennRegions(A, B) {
+  const setA = new Set(A);
+  const setB = new Set(B);
+
+  return {
+    onlyA: A.filter(x => !setB.has(x)),
+    both: A.filter(x => setB.has(x)),
+    onlyB: B.filter(x => !setA.has(x)),
+  };
+}
+
+const users = [1, 2, 3, 4];
+const admins = [3, 4, 5];
+const { onlyA, both, onlyB } = vennRegions(users, admins);
+
+console.log('Users only:', onlyA);   // [1, 2]
+console.log('Both:', both);          // [3, 4]
+console.log('Admins only:', onlyB);  // [5]
+```
+
+## Key Insights
+
+- Venn diagrams are most useful for 2-3 sets; beyond that, use other representations
+- **Euler diagrams** (subsets shown as nested circles) are a common variant
+- The cardinality formula: $|A \cup B| = |A| + |B| - |A \cap B|$
+
+## Practice
+
+Given $|A| = 30$, $|B| = 20$, $|A \cup B| = 45$, find $|A \cap B|$.
+
+Using $|A \cup B| = |A| + |B| - |A \cap B|$:
+$45 = 30 + 20 - |A \cap B|$ → $|A \cap B| = 5$

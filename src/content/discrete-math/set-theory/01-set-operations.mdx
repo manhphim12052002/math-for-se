@@ -1,0 +1,110 @@
+---
+title: "Set Operations"
+description: "Union, intersection, and difference — the math behind SQL JOINs and array methods"
+topic: "discrete-math"
+subtopic: "set-theory"
+order: 1
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 15
+tags: ["set-theory", "sets", "union", "intersection", "SQL"]
+hook: "SQL JOINs and JavaScript array methods are set operations in disguise"
+applicationAreas: ["SQL queries", "array manipulation", "data deduplication", "access control"]
+draft: false
+---
+
+import { VennDiagram } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every SQL JOIN is a set operation. `Array.filter()`, `Set`, and database indexing all
+use set theory. Understanding it makes you reason about data relationships precisely.
+
+## Core Concept
+
+A **set** is an unordered collection of unique elements. We write $A = \{1, 2, 3\}$.
+
+Three fundamental operations:
+
+$$
+A \cup B = \{x \mid x \in A \text{ or } x \in B\} \quad \text{(Union)}
+$$
+
+$$
+A \cap B = \{x \mid x \in A \text{ and } x \in B\} \quad \text{(Intersection)}
+$$
+
+$$
+A \setminus B = \{x \mid x \in A \text{ and } x \notin B\} \quad \text{(Difference)}
+$$
+
+<VennDiagram
+  client:visible
+  title="Set Operations: click regions to explore"
+  setA="Users"
+  setB="Admins"
+  highlight="intersection"
+  interactive={true}
+/>
+
+## Examples
+
+Let $A = \{1, 2, 3, 4\}$ and $B = \{3, 4, 5, 6\}$:
+
+- **Union** $A \cup B = \{1, 2, 3, 4, 5, 6\}$ → SQL: `UNION`
+- **Intersection** $A \cap B = \{3, 4\}$ → SQL: `INNER JOIN`
+- **Difference** $A \setminus B = \{1, 2\}$ → SQL: `LEFT JOIN WHERE B IS NULL`
+- **Symmetric Difference** $A \triangle B = \{1, 2, 5, 6\}$ → elements in exactly one set
+
+## Code Example
+
+```javascript
+const A = new Set([1, 2, 3, 4]);
+const B = new Set([3, 4, 5, 6]);
+
+// Union
+const union = new Set([...A, ...B]);
+console.log('Union:', [...union]); // [1, 2, 3, 4, 5, 6]
+
+// Intersection
+const intersection = new Set([...A].filter(x => B.has(x)));
+console.log('Intersection:', [...intersection]); // [3, 4]
+
+// Difference (A - B)
+const difference = new Set([...A].filter(x => !B.has(x)));
+console.log('Difference:', [...difference]); // [1, 2]
+
+// Symmetric difference
+const symDiff = new Set([
+  ...[...A].filter(x => !B.has(x)),
+  ...[...B].filter(x => !A.has(x))
+]);
+console.log('Sym. Diff:', [...symDiff]); // [1, 2, 5, 6]
+```
+
+## SQL Equivalences
+
+```sql
+-- Union (all users from both tables, no duplicates)
+SELECT id FROM admins UNION SELECT id FROM moderators;
+
+-- Intersection (users in both groups)
+SELECT a.id FROM admins a INNER JOIN moderators m ON a.id = m.id;
+
+-- Difference (admins who are NOT moderators)
+SELECT a.id FROM admins a LEFT JOIN moderators m ON a.id = m.id
+WHERE m.id IS NULL;
+```
+
+## Key Properties
+
+- **Commutativity:** $A \cup B = B \cup A$, $A \cap B = B \cap A$
+- **Associativity:** $(A \cup B) \cup C = A \cup (B \cup C)$
+- **Distributive:** $A \cap (B \cup C) = (A \cap B) \cup (A \cap C)$
+- **Identity:** $A \cup \emptyset = A$, $A \cap U = A$ (where $U$ is the universal set)
+
+## Common Mistakes
+
+1. **Sets have no duplicates** — $\{1,1,2\} = \{1,2\}$
+2. **Difference is not symmetric** — $A \setminus B \neq B \setminus A$
+3. **Confusing ∈ with ⊆** — $1 \in \{1,2\}$ (membership) vs. $\{1\} \subseteq \{1,2\}$ (subset)

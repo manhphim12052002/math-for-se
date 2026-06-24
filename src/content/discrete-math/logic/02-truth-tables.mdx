@@ -1,0 +1,107 @@
+---
+title: "Truth Tables"
+description: "Map all possible input combinations to systematically debug complex conditions"
+topic: "discrete-math"
+subtopic: "logic"
+order: 2
+difficulty: "beginner"
+prerequisites: ["logic/01-boolean-operators"]
+estimatedMinutes: 15
+tags: ["logic", "truth-tables", "debugging"]
+hook: "Debug any complex conditional by listing all possible cases"
+applicationAreas: ["debugging", "test case generation", "circuit design"]
+draft: false
+---
+
+import { TreeLayout } from '@/components/visualizations';
+
+## Why Engineers Care
+
+When a complex `if` condition fails in production, truth tables let you systematically
+enumerate every case. They're also how you generate comprehensive test suites.
+
+## Core Concept
+
+A truth table lists all possible combinations of boolean inputs and their outputs.
+For $n$ variables, there are $2^n$ rows.
+
+For a two-variable expression $P \land Q$:
+
+| $P$ | $Q$ | $P \land Q$ |
+|-----|-----|-------------|
+| T   | T   | **T**       |
+| T   | F   | F           |
+| F   | T   | F           |
+| F   | F   | F           |
+
+## Building a Truth Table
+
+For $(A \lor B) \land \lnot C$:
+
+<TreeLayout
+  client:visible
+  title="Parse Tree: (P OR Q) AND (NOT P)"
+  data={{
+    name: "AND",
+    children: [
+      { name: "OR", children: [{ name: "P" }, { name: "Q" }] },
+      { name: "NOT", children: [{ name: "P" }] }
+    ]
+  }}
+  height={250}
+/>
+
+1. List all $2^3 = 8$ combinations of A, B, C
+2. Compute sub-expressions left to right
+3. Final column is your answer
+
+| $A$ | $B$ | $C$ | $A \lor B$ | $\lnot C$ | $(A \lor B) \land \lnot C$ |
+|-----|-----|-----|------------|-----------|---------------------------|
+| T   | T   | T   | T          | F         | **F**                     |
+| T   | T   | F   | T          | T         | **T**                     |
+| T   | F   | T   | T          | F         | **F**                     |
+| T   | F   | F   | T          | T         | **T**                     |
+| F   | T   | T   | T          | F         | **F**                     |
+| F   | T   | F   | T          | T         | **T**                     |
+| F   | F   | T   | F          | F         | **F**                     |
+| F   | F   | F   | F          | T         | **F**                     |
+
+## Code Example
+
+```javascript
+// Generate truth table programmatically
+function truthTable(vars, expr) {
+  const n = vars.length;
+  const rows = 2 ** n;
+
+  for (let i = 0; i < rows; i++) {
+    const values = {};
+    vars.forEach((v, j) => {
+      values[v] = Boolean(i & (1 << (n - 1 - j)));
+    });
+    const result = expr(values);
+    console.log(vars.map(v => values[v] ? 'T' : 'F').join(' | '), '|', result ? 'T' : 'F');
+  }
+}
+
+// Example: (A || B) && !C
+truthTable(['A', 'B', 'C'], ({ A, B, C }) => (A || B) && !C);
+```
+
+## Key Insights
+
+- $n$ variables → $2^n$ rows (grows exponentially — 10 vars = 1024 rows)
+- **Tautology:** expression is T for all inputs (e.g., $A \lor \lnot A$)
+- **Contradiction:** expression is F for all inputs (e.g., $A \land \lnot A$)
+- Two expressions are **logically equivalent** if their columns match exactly
+
+## Common Mistakes
+
+1. **Missing rows** — always verify you have exactly $2^n$ rows
+2. **Wrong precedence** — NOT binds tightest, then AND, then OR
+3. **Stopping at 2 variables** — real conditions often have 3-4; automate early
+
+## Practice
+
+Build the truth table for $A \land (B \lor C)$ and verify it has 8 rows.
+Which rows evaluate to true?

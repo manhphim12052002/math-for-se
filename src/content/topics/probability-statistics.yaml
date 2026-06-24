@@ -1,0 +1,13 @@
+title: Probability & Statistics
+description: Probability theory and statistics for ML, A/B testing, and data analysis
+icon: "🎲"
+order: 5
+color: "#8b5cf6"
+estimatedHours: 12
+subtopics:
+  - slug: probability
+    title: Probability Theory
+    conceptCount: 4
+  - slug: distributions
+    title: Distributions
+    conceptCount: 3

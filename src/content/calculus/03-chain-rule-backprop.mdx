@@ -1,0 +1,162 @@
+---
+title: "Chain Rule & Backpropagation"
+description: "How the chain rule powers neural network training through backpropagation and automatic differentiation"
+topic: "calculus"
+subtopic: "derivatives"
+order: 3
+difficulty: "intermediate"
+prerequisites: ["01-limits-and-continuity", "02-derivatives-fundamentals"]
+estimatedMinutes: 30
+tags: ["chain-rule", "backpropagation", "calculus", "neural-networks", "deep-learning"]
+hook: "Backprop is the chain rule applied recursively through a neural network"
+applicationAreas: ["neural network training", "automatic differentiation", "deep learning", "reverse-mode AD"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Backpropagation — the algorithm that trains every modern neural network — is simply the chain rule applied systematically through a computational graph. When PyTorch or TensorFlow call `.backward()`, they are walking the graph in reverse, multiplying derivatives at each step via the chain rule. Understanding this demystifies "autograd", explains why vanishing gradients happen, and helps you debug training instability. Reverse-mode automatic differentiation (used in JAX, PyTorch) is chain rule at industrial scale.
+
+## Chain Rule for Composed Functions
+
+When one function feeds into another, their derivatives multiply. If $y = f(g(x))$, then:
+
+$$\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx} \quad \text{where } u = g(x)$$
+
+**Example:** $y = \sin(x^2)$. Let $u = x^2$, so $y = \sin(u)$:
+
+$$\frac{dy}{dx} = \cos(u) \cdot 2x = 2x \cos(x^2)$$
+
+**Chained further:** $y = f(g(h(x)))$:
+
+$$\frac{dy}{dx} = f'(g(h(x))) \cdot g'(h(x)) \cdot h'(x)$$
+
+Each layer in a neural network adds one more term to this product.
+
+<FunctionPlotter
+  client:visible
+  title="Sigmoid: the classic activation function"
+  functions={[
+    { expression: "1 / (1 + Math.exp(-x))", label: "σ(x)", color: "#6366f1" }
+  ]}
+  xRange={[-6, 6]}
+  yRange={[-0.2, 1.2]}
+/>
+
+## Computational Graphs
+
+A computational graph makes the chain rule mechanical. Each node is an operation; edges carry values forward and gradients backward.
+
+For the expression $L = (wx + b - y)^2$:
+
+```
+x ──┐
+    ├─[multiply]─→ wx ─┐
+w ──┘                  ├─[add]─→ wx+b ─┐
+b ─────────────────────┘               ├─[subtract]─→ error ─[square]─→ L
+y ─────────────────────────────────────┘
+```
+
+Each node knows its local derivative. Backprop multiplies them in reverse.
+
+## Forward Pass
+
+In the forward pass, you compute the output by evaluating every operation left to right, caching intermediate values you'll need for backprop.
+
+For a 2-layer network with one input $x$, weights $w_1, w_2$, and sigmoid activations $\sigma$:
+
+$$z_1 = w_1 x, \quad a_1 = \sigma(z_1)$$
+$$z_2 = w_2 a_1, \quad a_2 = \sigma(z_2)$$
+$$L = (a_2 - y)^2$$
+
+Cache: $z_1, a_1, z_2, a_2$.
+
+## Backward Pass
+
+Work right to left, applying the chain rule at each step:
+
+$$\frac{\partial L}{\partial a_2} = 2(a_2 - y)$$
+
+$$\frac{\partial L}{\partial z_2} = \frac{\partial L}{\partial a_2} \cdot \sigma'(z_2) = \frac{\partial L}{\partial a_2} \cdot a_2(1 - a_2)$$
+
+$$\frac{\partial L}{\partial w_2} = \frac{\partial L}{\partial z_2} \cdot a_1$$
+
+$$\frac{\partial L}{\partial a_1} = \frac{\partial L}{\partial z_2} \cdot w_2$$
+
+$$\frac{\partial L}{\partial z_1} = \frac{\partial L}{\partial a_1} \cdot \sigma'(z_1) = \frac{\partial L}{\partial a_1} \cdot a_1(1 - a_1)$$
+
+$$\frac{\partial L}{\partial w_1} = \frac{\partial L}{\partial z_1} \cdot x$$
+
+Each gradient flows backward, multiplied by the local derivative at each node. This is why it's called "backpropagation of gradients."
+
+**Vanishing gradients:** Each sigmoid derivative $\sigma'(z) \leq 0.25$. With 10 layers, the gradient for early weights is multiplied by $0.25^{10} \approx 10^{-6}$ — essentially zero. This is why deep networks use ReLU (derivative is 1 for positive inputs) instead of sigmoid.
+
+## Code: 2-Layer Backprop from Scratch in JavaScript
+
+```javascript
+// Sigmoid and its derivative
+const sigmoid = x => 1 / (1 + Math.exp(-x));
+const sigmoidGrad = a => a * (1 - a); // derivative in terms of output
+
+// Forward pass — returns all cached values
+function forward(x, w1, w2, y) {
+  const z1 = w1 * x;
+  const a1 = sigmoid(z1);
+  const z2 = w2 * a1;
+  const a2 = sigmoid(z2);
+  const loss = (a2 - y) ** 2;
+  return { z1, a1, z2, a2, loss };
+}
+
+// Backward pass — returns gradients via chain rule
+function backward(x, w1, w2, y, cache) {
+  const { a1, a2 } = cache;
+
+  // dL/da2
+  const dLoss_da2 = 2 * (a2 - y);
+
+  // dL/dz2 = dL/da2 * sigmoid'(a2)
+  const dLoss_dz2 = dLoss_da2 * sigmoidGrad(a2);
+
+  // dL/dw2 = dL/dz2 * a1
+  const dLoss_dw2 = dLoss_dz2 * a1;
+
+  // dL/da1 = dL/dz2 * w2
+  const dLoss_da1 = dLoss_dz2 * w2;
+
+  // dL/dz1 = dL/da1 * sigmoid'(a1)
+  const dLoss_dz1 = dLoss_da1 * sigmoidGrad(a1);
+
+  // dL/dw1 = dL/dz1 * x
+  const dLoss_dw1 = dLoss_dz1 * x;
+
+  return { dw1: dLoss_dw1, dw2: dLoss_dw2 };
+}
+
+// Training loop: learn w1, w2 to map x=0.5 -> y=0.8
+let w1 = 0.5, w2 = 0.5;
+const x = 0.5, y = 0.8;
+const lr = 0.5;
+
+for (let i = 0; i < 1000; i++) {
+  const cache = forward(x, w1, w2, y);
+  const { dw1, dw2 } = backward(x, w1, w2, y, cache);
+  w1 -= lr * dw1;
+  w2 -= lr * dw2;
+
+  if (i % 200 === 0) {
+    console.log(`Step ${i}: loss=${cache.loss.toFixed(6)}, w1=${w1.toFixed(4)}, w2=${w2.toFixed(4)}`);
+  }
+}
+
+const final = forward(x, w1, w2, y);
+console.log(`Final prediction: ${final.a2.toFixed(4)} (target: ${y})`);
+```
+
+## Practice
+
+1. Apply the chain rule to find $\frac{d}{dx}[e^{\sin(x^2)}]$. Show each step by naming intermediate variables.
+2. In the 2-layer network above, why does the gradient for $w_1$ involve more multiplications than the gradient for $w_2$? What does this imply about early vs late layers?
+3. ReLU is defined as $\text{ReLU}(x) = \max(0, x)$. Its derivative is $1$ for $x > 0$ and $0$ for $x < 0$. Why does this help the vanishing gradient problem compared to sigmoid?

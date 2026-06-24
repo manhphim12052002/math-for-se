@@ -1,0 +1,16 @@
+title: Discrete Mathematics
+description: Logic, sets, graphs, and combinatorics — the foundation of computer science
+icon: "🔢"
+order: 1
+color: "#6366f1"
+estimatedHours: 12
+subtopics:
+  - slug: logic
+    title: Logic & Boolean Algebra
+    conceptCount: 3
+  - slug: set-theory
+    title: Set Theory
+    conceptCount: 2
+  - slug: graph-theory
+    title: Graph Theory
+    conceptCount: 3

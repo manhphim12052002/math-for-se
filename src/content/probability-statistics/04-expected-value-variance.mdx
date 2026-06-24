@@ -1,0 +1,149 @@
+---
+title: "Expected Value & Variance"
+description: "Expectation, variance, and covariance — the statistics behind algorithm analysis, latency budgets, and financial risk"
+topic: "probability-statistics"
+subtopic: "probability"
+order: 4
+difficulty: "intermediate"
+prerequisites: ["01-probability-basics", "02-conditional-probability"]
+estimatedMinutes: 20
+tags: ["expected-value", "variance", "statistics", "probability", "SLO"]
+hook: "Average-case complexity, latency p99, and portfolio risk all use expectation and variance"
+applicationAreas: ["algorithm analysis", "SLO/latency budgets", "financial risk", "game design"]
+draft: false
+---
+
+import { ProbabilityDistribution } from '@/components/visualizations';
+
+## Why Engineers Care
+
+When you say quicksort is $O(n \log n)$ average case, you're talking about expected value. When you set a p99 latency SLO, you're reasoning about the tail of a distribution — which variance determines. Game designers use expected value to balance loot tables. Financial engineers use variance and covariance to measure and hedge portfolio risk. These two quantities — mean and spread — are the most useful summary statistics you'll reach for daily.
+
+## Expected Value
+
+The **expected value** (or expectation) of a discrete random variable $X$ is the probability-weighted average of all outcomes:
+
+$$E[X] = \sum_{x} x \cdot P(X = x)$$
+
+For a continuous random variable: $E[X] = \int_{-\infty}^{\infty} x \cdot f(x) \, dx$
+
+**Example — fair die:** $E[X] = 1 \cdot \frac{1}{6} + 2 \cdot \frac{1}{6} + \cdots + 6 \cdot \frac{1}{6} = 3.5$
+
+**Example — biased coin:** A bet pays $10 on heads (probability 0.4) and loses $5 on tails (probability 0.6):
+
+$$E[\text{payout}] = 10 \cdot 0.4 + (-5) \cdot 0.6 = 4 - 3 = \$1$$
+
+Positive expected value — worth playing over the long run.
+
+## Linearity of Expectation
+
+The most powerful property of expectation:
+
+$$E[aX + bY] = a \cdot E[X] + b \cdot E[Y]$$
+
+This holds **even when $X$ and $Y$ are dependent** — a surprising and extremely useful fact.
+
+**Example — expected number of cache hits:** You make 100 requests. Each independently hits cache with probability 0.8. Let $X_i = 1$ if request $i$ hits, 0 otherwise. Total hits $S = X_1 + X_2 + \cdots + X_{100}$.
+
+$$E[S] = E[X_1] + \cdots + E[X_{100}] = 100 \cdot 0.8 = 80$$
+
+No need to enumerate all $2^{100}$ outcomes — linearity handles it.
+
+**Example — average-case quicksort:** The expected number of comparisons when partitioning is analyzed via linearity of expectation over indicator variables for each pair of elements being compared, yielding $E[\text{comparisons}] = O(n \log n)$.
+
+## Variance & Standard Deviation
+
+**Variance** measures spread — how far outcomes deviate from the mean:
+
+$$\text{Var}(X) = E[(X - E[X])^2] = E[X^2] - (E[X])^2$$
+
+**Standard deviation** $\sigma = \sqrt{\text{Var}(X)}$ is in the same units as $X$, making it interpretable.
+
+Two services can have the same mean latency but very different variances. High variance means unpredictable tail latencies — users experience occasional very slow requests even when the average is fine. A service with mean 50ms and $\sigma = 5$ms is much more pleasant than one with mean 50ms and $\sigma = 40$ms.
+
+**Variance of a sum** (for independent $X$, $Y$):
+
+$$\text{Var}(X + Y) = \text{Var}(X) + \text{Var}(Y)$$
+
+Note: variance does *not* have linearity like expectation — it only adds for independent variables.
+
+<ProbabilityDistribution
+  client:visible
+  title="Normal Distribution: adjust μ and σ"
+/>
+
+## Covariance & Correlation
+
+**Covariance** measures how two variables move together:
+
+$$\text{Cov}(X, Y) = E[(X - E[X])(Y - E[Y])] = E[XY] - E[X]E[Y]$$
+
+**Correlation** normalizes covariance to $[-1, 1]$:
+
+$$\rho(X, Y) = \frac{\text{Cov}(X, Y)}{\sigma_X \cdot \sigma_Y}$$
+
+$\rho = 1$ means perfectly correlated (both always move the same direction); $\rho = -1$ means perfectly anticorrelated; $\rho = 0$ means uncorrelated (but not necessarily independent).
+
+In distributed systems, correlated failures are dangerous. If your database and cache are deployed in the same availability zone, their failures are correlated — diversifying across zones reduces $\text{Cov}(\text{failure}_\text{db}, \text{failure}_\text{cache})$ toward zero.
+
+## Code: Expected Latency from Histogram
+
+```javascript
+// Compute expected value, variance, and percentiles from a latency histogram
+function analyzeLatency(samples) {
+  const n = samples.length;
+  if (n === 0) return null;
+
+  // Expected value (mean)
+  const mean = samples.reduce((sum, x) => sum + x, 0) / n;
+
+  // Variance: E[X²] - (E[X])²
+  const meanOfSquares = samples.reduce((sum, x) => sum + x * x, 0) / n;
+  const variance = meanOfSquares - mean * mean;
+  const stdDev = Math.sqrt(variance);
+
+  // Percentiles (sort a copy)
+  const sorted = [...samples].sort((a, b) => a - b);
+  const percentile = (p) => sorted[Math.floor(p * n)];
+
+  return {
+    mean: mean.toFixed(2),
+    stdDev: stdDev.toFixed(2),
+    p50: percentile(0.50).toFixed(2),
+    p95: percentile(0.95).toFixed(2),
+    p99: percentile(0.99).toFixed(2),
+    // Coefficient of variation: relative spread (stdDev / mean)
+    cv: (stdDev / mean).toFixed(3),
+  };
+}
+
+// Simulate latency samples: most requests fast, a few slow (bimodal)
+function simulateBimodalLatency(n = 10_000) {
+  const samples = [];
+  for (let i = 0; i < n; i++) {
+    // 95% of requests: ~20ms; 5% hit a slow path: ~200ms
+    const isSlow = Math.random() < 0.05;
+    const base = isSlow ? 200 : 20;
+    // Add gaussian-ish noise via Box-Muller
+    const u1 = Math.random(), u2 = Math.random();
+    const noise = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    samples.push(Math.max(1, base + noise * (isSlow ? 30 : 5)));
+  }
+  return samples;
+}
+
+const stats = analyzeLatency(simulateBimodalLatency());
+console.log(stats);
+// → { mean: ~29ms, stdDev: ~40ms, p50: ~20ms, p95: ~180ms, p99: ~220ms }
+// Note: mean is misleading! p99 is 7× the median — variance tells the real story.
+```
+
+High coefficient of variation (cv >> 1) is a red flag: your mean latency is a poor predictor of user experience.
+
+## Practice
+
+1. A randomized algorithm runs in $T_1$ time with probability 0.7 and $T_2$ time with probability 0.3, where $T_2 = 10 \cdot T_1$. What is $E[\text{runtime}]$ in terms of $T_1$? What is the variance?
+
+2. Two servers each have mean latency 100ms and standard deviation 20ms. If their latencies are independent, what are the mean and standard deviation of their combined (sum) latency?
+
+3. Looking at the bimodal latency simulation output, why would setting an SLO based on mean latency be a mistake? What metric should you use instead, and why?

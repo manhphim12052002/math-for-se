@@ -1,0 +1,146 @@
+---
+title: "Recursion Analysis"
+description: "Recurrence relations and the Master Theorem — analyze recursive algorithms without counting manually"
+topic: "algorithm-complexity"
+subtopic: "time-complexity"
+order: 2
+difficulty: "intermediate"
+prerequisites: ["big-o/01-big-o-notation", "time-complexity/01-loop-analysis"]
+estimatedMinutes: 20
+tags: ["time-complexity", "recursion", "recurrence", "master-theorem", "divide-and-conquer"]
+hook: "How fast is Fibonacci? The naive answer surprises most engineers"
+applicationAreas: ["divide-and-conquer algorithms", "merge sort", "binary search", "tree traversal"]
+draft: false
+---
+
+import { TreeLayout } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Recursive algorithms — merge sort, binary search, tree traversal — power the standard library.
+Without recurrence analysis, you guess their complexity. With it, you derive it in seconds.
+
+## Recurrence Relations
+
+A recurrence expresses $T(n)$ in terms of smaller inputs:
+
+$$
+T(n) = a \cdot T\!\left(\frac{n}{b}\right) + f(n)
+$$
+
+Where:
+- $a$ = number of recursive subproblems
+- $b$ = factor by which input shrinks
+- $f(n)$ = work done outside recursive calls
+
+**Example — merge sort:**
+
+$$
+T(n) = 2T\!\left(\frac{n}{2}\right) + O(n) \implies T(n) = O(n \log n)
+$$
+
+## Naive Fibonacci: Exponential Surprise
+
+```javascript
+function fib(n) {
+  if (n <= 1) return n;
+  return fib(n - 1) + fib(n - 2);  // 2 calls, each nearly full size
+}
+```
+
+Recurrence: $T(n) = T(n-1) + T(n-2) + O(1)$
+
+This grows as $O(2^n)$ — `fib(50)` makes ~$10^{15}$ calls. The recursion tree has exponential nodes because **subproblems overlap but are recomputed**.
+
+## The Recursion Tree Method
+
+Visualize work at each level of recursion:
+
+<TreeLayout
+  client:visible
+  title="Fibonacci Recursion Tree: fib(4)"
+  data={{
+    name: "f(4)",
+    children: [
+      {
+        name: "f(3)",
+        children: [
+          { name: "f(2)", children: [{ name: "f(1)" }, { name: "f(0)" }] },
+          { name: "f(1)" }
+        ]
+      },
+      {
+        name: "f(2)",
+        children: [{ name: "f(1)" }, { name: "f(0)" }]
+      }
+    ]
+  }}
+  height={300}
+/>
+
+```
+merge sort: T(n) = 2T(n/2) + O(n)
+
+Level 0:  [    n    ]          → O(n) work
+Level 1:  [ n/2 ][ n/2 ]      → O(n) work
+Level 2:  [n/4][n/4][n/4][n/4]→ O(n) work
+...
+Level log₂n: [1][1]...[1]     → O(n) work
+
+log₂n levels × O(n) per level = O(n log n)
+```
+
+## The Master Theorem
+
+For $T(n) = aT(n/b) + O(n^d)$, compare $n^d$ to $n^{\log_b a}$:
+
+| Case | Condition | Result |
+|------|-----------|--------|
+| 1 | $d < \log_b a$ | $O(n^{\log_b a})$ — recursion dominates |
+| 2 | $d = \log_b a$ | $O(n^d \log n)$ — balanced |
+| 3 | $d > \log_b a$ | $O(n^d)$ — combining dominates |
+
+**Examples:**
+
+| Algorithm | Recurrence | $a,b,d$ | Result |
+|-----------|-----------|---------|--------|
+| Binary search | $T(n/2) + O(1)$ | 1,2,0 | $O(\log n)$ — case 1 |
+| Merge sort | $2T(n/2) + O(n)$ | 2,2,1 | $O(n \log n)$ — case 2 |
+| Naive matrix multiply | $8T(n/2) + O(n^2)$ | 8,2,2 | $O(n^3)$ — case 1 |
+
+## Fixing Fibonacci: Memoization
+
+```javascript
+function fib(n, memo = {}) {
+  if (n in memo) return memo[n];         // O(1) lookup
+  if (n <= 1) return n;
+  memo[n] = fib(n - 1, memo) + fib(n - 2, memo);
+  return memo[n];
+}
+// Each subproblem solved once: O(n) time, O(n) space
+```
+
+Recurrence becomes: $T(n) = T(n-1) + O(1)$ after memoization → $O(n)$.
+
+## Common Mistakes
+
+1. **Assuming recursion = O(log n)** — only if input halves each call; $T(n) = T(n-1) + O(1)$ is $O(n)$
+2. **Forgetting the call stack** — every recursive call uses $O(1)$ stack space; depth-$n$ recursion uses $O(n)$ space
+3. **Applying Master Theorem to non-uniform splits** — it requires $n/b$ splits, not $T(n-1) + T(n-3)$
+
+## Practice
+
+What is the recurrence and complexity of binary search?
+
+```javascript
+function binarySearch(arr, target, lo = 0, hi = arr.length - 1) {
+  if (lo > hi) return -1;
+  const mid = (lo + hi) >> 1;
+  if (arr[mid] === target) return mid;
+  return arr[mid] < target
+    ? binarySearch(arr, target, mid + 1, hi)
+    : binarySearch(arr, target, lo, mid - 1);
+}
+```
+
+Write the recurrence $T(n) = ?$ and apply the Master Theorem.

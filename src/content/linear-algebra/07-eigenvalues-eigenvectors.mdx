@@ -1,0 +1,155 @@
+---
+title: "Eigenvalues & Eigenvectors"
+description: "Understand Av=λv, characteristic polynomials, diagonalization, and how PCA and PageRank reduce to eigenvector problems"
+topic: "linear-algebra"
+subtopic: "matrices"
+order: 7
+difficulty: "advanced"
+prerequisites: ["linear-algebra/04-matrix-basics", "linear-algebra/05-matrix-multiplication", "linear-algebra/06-determinants-inverses"]
+estimatedMinutes: 35
+tags: ["eigenvalues", "eigenvectors", "PCA", "linear-algebra", "PageRank"]
+hook: "PCA, Google's PageRank, and Schrödinger's equation all reduce to finding eigenvectors"
+applicationAreas: ["PCA dimensionality reduction", "PageRank", "graph analysis", "quantum mechanics"]
+draft: false
+---
+
+import { VectorVisualizer } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Google's original PageRank algorithm ranks web pages by computing the principal eigenvector of the web's link matrix — the page that "survives" repeated random-walk averaging. PCA (Principal Component Analysis) finds the axes of maximum variance in a dataset by computing eigenvectors of the covariance matrix. Stability analysis in control systems checks whether eigenvalues have negative real parts. Quantum mechanics represents observable quantities as eigenvalues of Hermitian operators. Once you recognise the pattern $A\mathbf{v} = \lambda\mathbf{v}$, you see it everywhere.
+
+## Definition: $A\mathbf{v} = \lambda\mathbf{v}$
+
+Given a square matrix $A$, a non-zero vector $\mathbf{v}$ is an **eigenvector** and scalar $\lambda$ is the corresponding **eigenvalue** if:
+
+$$A\mathbf{v} = \lambda\mathbf{v}$$
+
+Geometrically: $\mathbf{v}$ is a direction that the transformation $A$ does not rotate — it only **scales** by $\lambda$. If $\lambda = 2$, the vector is stretched to double its length. If $\lambda = -1$, it flips direction. If $\lambda = 0$, $A$ collapses $\mathbf{v}$ to zero (meaning $A$ is singular).
+
+**Example:** $A = \begin{bmatrix}2 & 1\\1 & 2\end{bmatrix}$, $\mathbf{v} = \begin{bmatrix}1\\1\end{bmatrix}$:
+
+$$A\mathbf{v} = \begin{bmatrix}3\\3\end{bmatrix} = 3\begin{bmatrix}1\\1\end{bmatrix}$$
+
+So $\lambda = 3$, $\mathbf{v} = (1,1)$ is an eigenpair.
+
+<VectorVisualizer
+  client:visible
+  title="Eigenvectors: Scaled but Not Rotated"
+  vectors={[
+    { tip: [1, 1], label: "v₁", color: "#6366f1" },
+    { tip: [3, 3], label: "Av₁=3v₁", color: "#ef4444" },
+    { tip: [1, -1], label: "v₂", color: "#10b981" },
+    { tip: [1, -1], label: "Av₂=1v₂", color: "#f59e0b" }
+  ]}
+  range={5}
+/>
+
+## Characteristic Polynomial
+
+To find all eigenvalues, rearrange $A\mathbf{v} = \lambda\mathbf{v}$ as $(A - \lambda I)\mathbf{v} = \mathbf{0}$. For a non-zero solution to exist, the matrix $(A - \lambda I)$ must be singular:
+
+$$\det(A - \lambda I) = 0$$
+
+This is the **characteristic equation**. Expanding gives the **characteristic polynomial** in $\lambda$, whose roots are the eigenvalues.
+
+For an $n \times n$ matrix, the characteristic polynomial has degree $n$ and thus at most $n$ eigenvalues (counting multiplicity, over $\mathbb{C}$).
+
+## Computing the 2×2 Case
+
+For $A = \begin{bmatrix}a & b\\c & d\end{bmatrix}$:
+
+$$\det(A - \lambda I) = (a-\lambda)(d-\lambda) - bc = \lambda^2 - (a+d)\lambda + (ad-bc) = 0$$
+
+The coefficients have clean interpretations:
+- Sum of eigenvalues $= a + d = \text{tr}(A)$ (trace)
+- Product of eigenvalues $= ad - bc = \det(A)$
+
+**Full example** — $A = \begin{bmatrix}2 & 1\\1 & 2\end{bmatrix}$:
+
+$$\lambda^2 - 4\lambda + 3 = 0 \implies (\lambda-3)(\lambda-1) = 0 \implies \lambda_1 = 3,\; \lambda_2 = 1$$
+
+For $\lambda_1 = 3$: solve $(A - 3I)\mathbf{v} = \mathbf{0}$, giving $\mathbf{v}_1 = (1, 1)$.
+For $\lambda_2 = 1$: solve $(A - I)\mathbf{v} = \mathbf{0}$, giving $\mathbf{v}_2 = (1, -1)$.
+
+## Diagonalization
+
+If $A$ has $n$ linearly independent eigenvectors, it is **diagonalizable**:
+
+$$A = PDP^{-1}$$
+
+where $D$ is diagonal with eigenvalues on the diagonal, and $P$ has eigenvectors as columns.
+
+**Why it matters:** Computing $A^k = PD^kP^{-1}$ is efficient because $D^k$ just raises each diagonal entry to the $k$-th power. This is how PageRank computes repeated matrix-vector products efficiently — and why Markov chain analysis converges to a stationary distribution (the dominant eigenvector).
+
+Symmetric matrices (like covariance matrices) are always diagonalizable and have real eigenvalues and orthogonal eigenvectors — this is the **Spectral Theorem**, the mathematical foundation of PCA.
+
+## Code Example
+
+```javascript
+// Power iteration: finds the dominant eigenvector (largest |λ|)
+// This is the core of PageRank
+
+function powerIteration(A, iterations = 1000, tolerance = 1e-9) {
+  const n = A.length;
+
+  // Start with a random vector
+  let v = Array.from({ length: n }, () => Math.random());
+
+  // Normalize
+  const norm = x => Math.sqrt(x.reduce((s, xi) => s + xi * xi, 0));
+  const normalize = x => { const m = norm(x); return x.map(xi => xi / m); };
+  const matVec = (M, x) => M.map(row => row.reduce((s, mij, j) => s + mij * x[j], 0));
+
+  v = normalize(v);
+
+  let eigenvalue = 0;
+  for (let iter = 0; iter < iterations; iter++) {
+    const Av = matVec(A, v);
+    const newEigenvalue = v.reduce((s, vi, i) => s + vi * Av[i], 0); // Rayleigh quotient
+    const newV = normalize(Av);
+
+    if (Math.abs(newEigenvalue - eigenvalue) < tolerance) {
+      return { eigenvalue: newEigenvalue, eigenvector: newV, iterations: iter };
+    }
+    eigenvalue = newEigenvalue;
+    v = newV;
+  }
+  return { eigenvalue, eigenvector: v, iterations };
+}
+
+// Example 1: symmetric matrix with known eigenvalues 3 and 1
+const A = [[2, 1], [1, 2]];
+const result = powerIteration(A);
+console.log('Dominant eigenvalue:', result.eigenvalue.toFixed(6));    // ≈ 3.000000
+console.log('Eigenvector:', result.eigenvector.map(v => +v.toFixed(4))); // ≈ [0.7071, 0.7071]
+
+// Example 2: PageRank-style — rank 4 pages by link structure
+// Page links: 0→1, 0→2, 1→2, 2→0, 3→2
+// Build column-stochastic transition matrix (each column sums to 1)
+const linkMatrix = [
+  [0,   0,   1,   0  ],  // how much page 0 receives from each page
+  [0.5, 0,   0,   0  ],
+  [0.5, 1,   0,   1  ],
+  [0,   0,   0,   0  ],
+];
+
+const pagerank = powerIteration(linkMatrix, 1000);
+console.log('\nPageRank scores:', pagerank.eigenvector.map(v => +Math.abs(v).toFixed(4)));
+// Page 2 should score highest — it receives links from pages 0, 1, and 3
+
+// Verify Av ≈ λv
+const Av = linkMatrix.map(row =>
+  row.reduce((s, mij, j) => s + mij * pagerank.eigenvector[j], 0)
+);
+const lambdaV = pagerank.eigenvector.map(v => v * pagerank.eigenvalue);
+console.log('Av:  ', Av.map(v => +v.toFixed(4)));
+console.log('λv:  ', lambdaV.map(v => +v.toFixed(4)));
+// Should match closely
+```
+
+## Practice
+
+1. Find the eigenvalues and eigenvectors of $\begin{bmatrix}4 & 1\\2 & 3\end{bmatrix}$ by solving the characteristic equation.
+2. A covariance matrix for a 2D dataset is $\Sigma = \begin{bmatrix}3 & 1\\1 & 3\end{bmatrix}$. Its eigenvalues are 4 and 2. In PCA, which eigenvector becomes the first principal component, and why?
+3. Why does the power iteration algorithm converge to the *dominant* eigenvector? Under what condition would it fail to converge?

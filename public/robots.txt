@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://math-for-se.vercel.app/sitemap-index.xml

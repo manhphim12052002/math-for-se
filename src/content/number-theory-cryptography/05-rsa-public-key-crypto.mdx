@@ -1,0 +1,167 @@
+---
+title: "RSA Public Key Cryptography"
+description: "Key generation, encryption, decryption, and the number theory that proves it all works — the algorithm behind every TLS certificate"
+topic: "number-theory-cryptography"
+subtopic: "cryptography"
+order: 5
+difficulty: "advanced"
+prerequisites: ["01-modular-arithmetic", "02-prime-numbers-and-gcd", "03-eulers-theorem"]
+estimatedMinutes: 35
+tags: ["RSA", "public-key-cryptography", "asymmetric", "digital-signatures", "cryptography"]
+hook: "Your browser and the server exchange a secret using RSA without ever sending the secret"
+applicationAreas: ["HTTPS key exchange", "digital signatures", "certificate authorities", "SSH"]
+draft: false
+---
+
+import { ForceDirectedGraph } from '@/components/visualizations';
+
+## Why Engineers Care
+
+When your browser connects to a server over HTTPS for the first time, neither party has a shared secret. They must establish one securely over a channel that an attacker can monitor. RSA (and modern variants like ECDH) solve this. Every TLS certificate, every SSH key pair, every code-signing certificate is built on asymmetric cryptography. Understanding RSA lets you reason about key sizes, padding schemes, signature verification, and why "just use HTTPS" is meaningful advice.
+
+## Public / Private Key Concept
+
+In symmetric encryption one key both encrypts and decrypts — key distribution is a problem. Asymmetric cryptography uses a **key pair**:
+
+- **Public key** — shared freely. Used to encrypt messages or verify signatures.
+- **Private key** — kept secret. Used to decrypt messages or create signatures.
+
+Anyone can encrypt a message with your public key; only you can decrypt it with your private key. The mathematical relationship between the keys is a **one-way trapdoor function**: easy to compute in one direction, hard to reverse without the trapdoor (the private key).
+
+<ForceDirectedGraph
+  client:visible
+  title="RSA: public key encrypts, private key decrypts"
+  nodes={[
+    { id: "Alice", label: "Alice", group: 0 },
+    { id: "Bob-pub", label: "Bob🔑pub", group: 1 },
+    { id: "Bob-priv", label: "Bob🔒priv", group: 1 },
+    { id: "Message", label: "Msg", group: 2 }
+  ]}
+  edges={[
+    { source: "Alice", target: "Bob-pub", label: "encrypt" },
+    { source: "Bob-pub", target: "Message", label: "cipher" },
+    { source: "Message", target: "Bob-priv", label: "decrypt" }
+  ]}
+  directed={true}
+/>
+
+## RSA Key Generation
+
+Choose two large distinct primes $p$ and $q$ (each 1024+ bits in practice):
+
+$$n = p \cdot q \qquad \text{(the modulus, made public)}$$
+
+$$\varphi(n) = (p-1)(q-1) \qquad \text{(kept secret)}$$
+
+Choose public exponent $e$ such that $1 < e < \varphi(n)$ and $\gcd(e, \varphi(n)) = 1$.
+Common choice: $e = 65537 = 2^{16} + 1$ (prime, efficient in binary exponentiation).
+
+Compute private exponent $d$ — the modular inverse of $e$ mod $\varphi(n)$:
+
+$$d \equiv e^{-1} \pmod{\varphi(n)} \quad \Leftrightarrow \quad e \cdot d \equiv 1 \pmod{\varphi(n)}$$
+
+**Public key:** $(n, e)$ — publish freely.
+**Private key:** $(n, d)$ — guard carefully. Discard $p$, $q$, $\varphi(n)$.
+
+## Encryption
+
+To encrypt message $m$ (where $0 \le m < n$, treated as an integer):
+
+$$c = m^e \bmod n$$
+
+$c$ is the ciphertext. Without $d$ (or $p$ and $q$), recovering $m$ from $c$ requires factoring $n$ — computationally infeasible for 2048-bit moduli.
+
+## Decryption
+
+To decrypt ciphertext $c$:
+
+$$m = c^d \bmod n$$
+
+This recovers the original message exactly.
+
+## Why It Works — Euler's Theorem
+
+Decryption works because $e \cdot d \equiv 1 \pmod{\varphi(n)}$, so $e \cdot d = 1 + k\varphi(n)$ for some integer $k$. Then:
+
+$$c^d = (m^e)^d = m^{ed} = m^{1 + k\varphi(n)} = m \cdot (m^{\varphi(n)})^k$$
+
+By Euler's theorem, $m^{\varphi(n)} \equiv 1 \pmod{n}$ (when $\gcd(m, n) = 1$), so:
+
+$$m^{ed} \equiv m \cdot 1^k = m \pmod{n}$$
+
+The encryption and decryption are exact inverses modulo $n$.
+
+## Digital Signatures
+
+RSA signatures work by reversing the roles:
+
+- **Sign:** $s = m^d \bmod n$ (sign with private key)
+- **Verify:** $m = s^e \bmod n$ (verify with public key)
+
+Only the holder of $d$ can produce a valid signature, but anyone with the public key can verify it. In practice, you sign a **hash** of the message (e.g., SHA-256) rather than the message itself, and use a padding scheme like PKCS#1 v1.5 or PSS.
+
+## Code Example — Toy RSA with Small Numbers
+
+```javascript
+// Toy RSA with small primes — for illustration only.
+// Real RSA uses 2048–4096 bit numbers via BigInt or a crypto library.
+
+// Extended Euclidean algorithm — returns [gcd, x, y] where a*x + b*y = gcd
+function extGcd(a, b) {
+  if (b === 0n) return [a, 1n, 0n];
+  const [g, x1, y1] = extGcd(b, a % b);
+  return [g, y1, x1 - (a / b) * y1];
+}
+
+// Modular inverse of a mod m (requires gcd(a,m) = 1)
+function modInverse(a, m) {
+  const [g, x] = extGcd(a % m, m);
+  if (g !== 1n) throw new Error('No inverse exists');
+  return ((x % m) + m) % m;
+}
+
+// Fast modular exponentiation
+function modPow(base, exp, mod) {
+  let result = 1n;
+  base = base % mod;
+  while (exp > 0n) {
+    if (exp % 2n === 1n) result = (result * base) % mod;
+    exp /= 2n;
+    base = (base * base) % mod;
+  }
+  return result;
+}
+
+// --- Key Generation ---
+const p = 61n;
+const q = 53n;
+const n = p * q;                          // 3233
+const phi = (p - 1n) * (q - 1n);         // 3120
+const e = 17n;                            // public exponent (gcd(17, 3120) = 1)
+const d = modInverse(e, phi);             // private exponent
+
+console.log(`Public key:  (n=${n}, e=${e})`);
+console.log(`Private key: (n=${n}, d=${d})`);
+
+// --- Encryption ---
+const message = 65n;                      // 'A' as integer (must be < n)
+const ciphertext = modPow(message, e, n);
+console.log(`Plaintext:  ${message}`);
+console.log(`Ciphertext: ${ciphertext}`);
+
+// --- Decryption ---
+const decrypted = modPow(ciphertext, d, n);
+console.log(`Decrypted:  ${decrypted}`);  // should equal message (65)
+
+// --- Digital Signature ---
+const hash = 42n;                         // pretend hash of a document
+const signature = modPow(hash, d, n);     // sign with private key
+const verified = modPow(signature, e, n); // verify with public key
+console.log(`Signature valid: ${verified === hash}`); // true
+```
+
+## Practice
+
+1. Using the toy parameters $p = 5, q = 11$ (so $n = 55$, $\varphi(n) = 40$), choose $e = 3$ and compute $d$. Then encrypt $m = 9$ and verify decryption gives back 9.
+2. Why must you discard $p$, $q$, and $\varphi(n)$ after key generation? What can an attacker do if they learn $\varphi(n)$?
+3. In real-world RSA, messages are never encrypted directly as integers — a padding scheme (OAEP) is applied first. Why is "textbook RSA" (no padding) dangerous even though the maths is correct?

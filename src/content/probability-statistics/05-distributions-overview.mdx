@@ -1,0 +1,162 @@
+---
+title: "Distributions Overview"
+description: "Bernoulli, Binomial, Poisson, Uniform, Exponential — the distributions engineers reach for when modeling real systems"
+topic: "probability-statistics"
+subtopic: "distributions"
+order: 5
+difficulty: "intermediate"
+prerequisites: ["01-probability-basics", "04-expected-value-variance"]
+estimatedMinutes: 25
+tags: ["probability-distributions", "poisson", "exponential", "statistics"]
+hook: "Poisson tells you how often your server gets hit; exponential models time between crashes"
+applicationAreas: ["traffic modeling", "reliability engineering", "queuing theory", "game loot tables"]
+draft: false
+---
+
+import { ProbabilityDistribution } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Picking the wrong distribution is like using the wrong data structure — you can make it work, but you're fighting the problem. Poisson models event counts per interval (requests per second, bugs per release). Exponential models time between events (mean time to failure, inter-arrival time). Binomial models success counts from repeated trials (A/B test conversions, packet loss). Knowing which distribution fits your phenomenon lets you reason about tail probabilities, set correct alerts, and build accurate simulations.
+
+## Discrete Distributions
+
+### Bernoulli
+
+A single trial with success probability $p$. $X \in \{0, 1\}$.
+
+$$P(X = 1) = p, \quad P(X = 0) = 1 - p$$
+$$E[X] = p, \quad \text{Var}(X) = p(1-p)$$
+
+Every binary outcome is Bernoulli: a request succeeds or fails, a user converts or doesn't, a packet is dropped or delivered.
+
+### Binomial
+
+$n$ independent Bernoulli trials, each with success probability $p$. $X$ = number of successes.
+
+$$P(X = k) = \binom{n}{k} p^k (1-p)^{n-k}$$
+$$E[X] = np, \quad \text{Var}(X) = np(1-p)$$
+
+**Example:** 1000 users visit a page with 3% conversion rate. Expected conversions: $E[X] = 30$. Standard deviation: $\sigma = \sqrt{1000 \cdot 0.03 \cdot 0.97} \approx 5.4$.
+
+### Poisson
+
+Models the number of events in a fixed interval when events occur independently at a constant average rate $\lambda$.
+
+$$P(X = k) = \frac{\lambda^k e^{-\lambda}}{k!}, \quad k = 0, 1, 2, \ldots$$
+$$E[X] = \lambda, \quad \text{Var}(X) = \lambda$$
+
+Mean equals variance — a useful diagnostic. If your observed variance is much larger than the mean, events are *not* independent (bursty traffic, correlated failures).
+
+**Example:** A server receives 500 requests/second on average. In any given second, $X \sim \text{Poisson}(500)$. The probability of receiving more than 550 requests in one second is a tail probability you can compute to size your buffer.
+
+Poisson also models rare events: bugs per KLOC, typos per page, hardware failures per year.
+
+## Continuous Distributions
+
+### Uniform
+
+<ProbabilityDistribution
+  client:visible
+  title="Normal Distribution: the most common continuous distribution"
+/>
+
+All values in $[a, b]$ equally likely.
+
+$$f(x) = \frac{1}{b-a}, \quad E[X] = \frac{a+b}{2}, \quad \text{Var}(X) = \frac{(b-a)^2}{12}$$
+
+`Math.random()` returns $\text{Uniform}(0, 1)$. Used for random tie-breaking, jitter in retry backoff (avoid thundering herd), and as a building block for sampling other distributions.
+
+### Exponential
+
+Models time between events in a Poisson process. Parameter $\lambda$ is the rate (events per unit time).
+
+$$f(x) = \lambda e^{-\lambda x}, \quad E[X] = \frac{1}{\lambda}, \quad \text{Var}(X) = \frac{1}{\lambda^2}$$
+
+**Key property — memorylessness:** $P(X > s + t \mid X > s) = P(X > t)$. A server that has been up for 100 days is no more or less likely to fail in the next hour than a freshly started one (for hardware following exponential failure rates). This is why memorylessness is sometimes called the "no aging" property.
+
+**Example:** Mean time between failures (MTBF) = 1000 hours → $\lambda = 0.001$ failures/hour. Probability of surviving 500 hours: $P(X > 500) = e^{-0.001 \times 500} = e^{-0.5} \approx 0.607$.
+
+## Choosing the Right Distribution
+
+| Situation | Distribution |
+|---|---|
+| Single binary outcome | Bernoulli |
+| Count of successes in $n$ trials | Binomial |
+| Count of events in a time window | Poisson |
+| Random value in a range | Uniform |
+| Time until next event | Exponential |
+| Sum of many independent factors | Normal (CLT) |
+| Time until $k$-th event | Gamma |
+| Maximum of many samples | Gumbel / Extreme value |
+
+## Code: Simulate Poisson Arrivals
+
+```javascript
+// Simulate a Poisson process: inter-arrival times are Exponential(lambda)
+// This is the inverse transform method: if U ~ Uniform(0,1),
+// then -ln(U)/lambda ~ Exponential(lambda)
+
+function poissonArrivalSimulator(ratePerSecond, durationSeconds) {
+  const arrivals = [];
+  let currentTime = 0;
+
+  while (currentTime < durationSeconds) {
+    // Inter-arrival time: Exponential(lambda)
+    const u = Math.random();
+    const interArrival = -Math.log(u) / ratePerSecond;
+    currentTime += interArrival;
+
+    if (currentTime < durationSeconds) {
+      arrivals.push(currentTime);
+    }
+  }
+
+  return arrivals;
+}
+
+function analyzeArrivals(ratePerSecond, durationSeconds, binSizeSeconds = 1) {
+  const arrivals = poissonArrivalSimulator(ratePerSecond, durationSeconds);
+
+  // Count arrivals per bin
+  const bins = new Array(Math.ceil(durationSeconds / binSizeSeconds)).fill(0);
+  for (const t of arrivals) {
+    bins[Math.floor(t / binSizeSeconds)]++;
+  }
+
+  const mean = bins.reduce((a, b) => a + b, 0) / bins.length;
+  const variance =
+    bins.reduce((sum, x) => sum + (x - mean) ** 2, 0) / bins.length;
+
+  console.log(`Total arrivals: ${arrivals.length}`);
+  console.log(`Expected per bin: ${ratePerSecond * binSizeSeconds}`);
+  console.log(`Observed mean: ${mean.toFixed(2)}`);
+  console.log(`Observed variance: ${variance.toFixed(2)}`);
+  console.log(`Mean ≈ Variance? ${Math.abs(mean - variance) / mean < 0.1}`);
+  // For Poisson: mean ≈ variance ✓
+}
+
+analyzeArrivals(100, 3600); // 100 req/s for 1 hour
+
+// Bonus: sample from Binomial via sum of Bernoullis
+function binomialSample(n, p) {
+  let successes = 0;
+  for (let i = 0; i < n; i++) {
+    if (Math.random() < p) successes++;
+  }
+  return successes;
+}
+
+// Simulate 10000 A/B test days: 1000 visitors, 3% baseline conversion
+const days = Array.from({ length: 10_000 }, () => binomialSample(1000, 0.03));
+const avgConversions = days.reduce((a, b) => a + b, 0) / days.length;
+console.log(`Avg daily conversions: ${avgConversions.toFixed(1)}`); // ~30
+```
+
+## Practice
+
+1. Your API receives 200 requests/second. Using the Poisson distribution, what is the probability of receiving 0 requests in a given 10ms window? (Hint: $\lambda = 200 \times 0.01 = 2$)
+
+2. A microservice has MTBF of 720 hours (30 days). What is the probability it survives a full 30-day month without failure? What about a 7-day week?
+
+3. You observe that your request rate per second has variance = 850 while the mean is 200. Does this fit a Poisson model? What does the discrepancy suggest about your traffic pattern?

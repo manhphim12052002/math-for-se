@@ -1,0 +1,109 @@
+---
+title: "Probability Basics"
+description: "Sample spaces, events, axioms, and independence — the foundation every engineer needs for A/B testing and probabilistic systems"
+topic: "probability-statistics"
+subtopic: "probability"
+order: 1
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 15
+tags: ["probability", "statistics", "A/B-testing", "monte-carlo"]
+hook: "A/B test results, spam filters, and load balancer routing all depend on probability"
+applicationAreas: ["A/B testing", "spam detection", "load balancing", "game AI"]
+draft: false
+---
+
+import { FunctionPlotter } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Every time you ship a feature behind a flag and check whether conversion improved, you're doing probability. Spam filters score P(spam | email). Load balancers sometimes use weighted random routing. Game AI picks actions from probability distributions. Without a solid footing in basic probability, you'll misread A/B test results, build leaky filters, and debug "random" bugs that aren't random at all.
+
+## Sample Space & Events
+
+The **sample space** $\Omega$ is the set of all possible outcomes of an experiment.
+
+- Flipping a coin: $\Omega = \{H, T\}$
+- Rolling a die: $\Omega = \{1, 2, 3, 4, 5, 6\}$
+- HTTP response code: $\Omega = \{200, 201, 400, 404, 500, \ldots\}$
+
+An **event** $A$ is any subset of $\Omega$. "Rolling an even number" is the event $A = \{2, 4, 6\}$.
+
+## Probability Axioms
+
+For any event $A$ in sample space $\Omega$, probability $P$ satisfies three axioms (Kolmogorov):
+
+1. **Non-negativity:** $P(A) \geq 0$
+2. **Normalization:** $P(\Omega) = 1$
+3. **Additivity:** If $A \cap B = \emptyset$, then $P(A \cup B) = P(A) + P(B)$
+
+From these three axioms, everything else in probability follows. For a fair die, each outcome has probability $\frac{1}{6}$, so $P(\text{even}) = P(\{2,4,6\}) = \frac{3}{6} = 0.5$.
+
+<FunctionPlotter
+  client:visible
+  title="Uniform Probability: equal chance everywhere"
+  functions={[
+    { expression: "1", label: "P = constant", color: "#6366f1" },
+    { expression: "Math.exp(-x * x / 2)", label: "Normal (for contrast)", color: "#10b981" }
+  ]}
+  xRange={[-4, 4]}
+  yRange={[-0.2, 1.5]}
+/>
+
+## Complement, Union, Intersection
+
+**Complement:** $P(A^c) = 1 - P(A)$
+
+Useful when "at least one" is easier to compute as $1 - P(\text{none})$. The chance of at least one server failing when each has a 1% failure rate across 100 servers is $1 - (0.99)^{100} \approx 0.634$.
+
+**Union (OR):** $P(A \cup B) = P(A) + P(B) - P(A \cap B)$
+
+The subtraction avoids double-counting outcomes in both events.
+
+**Intersection (AND):** $P(A \cap B)$ is the probability of both events occurring. For independent events, this simplifies to $P(A) \cdot P(B)$.
+
+## Independence
+
+Events $A$ and $B$ are **independent** if knowing one occurred gives no information about the other:
+
+$$P(A \cap B) = P(A) \cdot P(B)$$
+
+Two requests hitting your server are (approximately) independent. Two requests from the same user session are not — one slow request often implies the next will be slow too (same slow network, same overloaded region).
+
+**Mutual exclusivity ≠ independence.** If $A$ and $B$ are mutually exclusive and both have positive probability, they're actually *dependent* — knowing $A$ happened tells you $B$ didn't.
+
+## Code: Monte Carlo π Estimate
+
+Random sampling (Monte Carlo) is a direct application of probability. We estimate $\pi$ by sampling points in a unit square and checking if they fall inside the unit circle ($x^2 + y^2 \leq 1$). The fraction inside equals $\frac{\pi}{4}$.
+
+```javascript
+function estimatePi(samples = 1_000_000) {
+  let inside = 0;
+
+  for (let i = 0; i < samples; i++) {
+    const x = Math.random(); // uniform in [0, 1)
+    const y = Math.random();
+    if (x * x + y * y <= 1) {
+      inside++;
+    }
+  }
+
+  // Area of quarter-circle / area of square = π/4
+  return (inside / samples) * 4;
+}
+
+console.log(estimatePi(1_000_000)); // ~3.1415...
+
+// Error decreases as O(1/√n) — classic Monte Carlo convergence
+// 1M samples → error ≈ 0.001; 100M samples → error ≈ 0.0001
+```
+
+This pattern — estimate something by sampling and counting — underlies A/B test simulation, randomized algorithms, and probabilistic data structures.
+
+## Practice
+
+1. A load balancer routes 60% of traffic to server A and 40% to server B. Server A has a 2% error rate; server B has a 1% error rate. What is the probability a random request returns an error?
+
+2. Your CI pipeline has three stages that each fail independently with probability 0.05. What is the probability the full pipeline passes?
+
+3. In a game, you draw two cards without replacement from a deck of 10 (numbered 1–10). What is the probability both are even?

@@ -1,0 +1,99 @@
+---
+title: "De Morgan's Laws"
+description: "Simplify nested negations in code using two powerful Boolean equivalences"
+topic: "discrete-math"
+subtopic: "logic"
+order: 3
+difficulty: "beginner"
+prerequisites: ["logic/01-boolean-operators", "logic/02-truth-tables"]
+estimatedMinutes: 12
+tags: ["logic", "de-morgan", "simplification", "refactoring"]
+hook: "Flip AND↔OR when pushing NOT inside parentheses — instantly simplifies nested conditions"
+applicationAreas: ["code refactoring", "query optimization", "digital circuits"]
+draft: false
+---
+
+import { TreeLayout } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Deeply nested negations like `!(a && !b || c)` are hard to reason about.
+De Morgan's laws let you push the NOT inward and eliminate double negation,
+making conditions readable and testable.
+
+## The Two Laws
+
+$$
+\lnot(A \land B) = \lnot A \lor \lnot B
+$$
+
+$$
+\lnot(A \lor B) = \lnot A \land \lnot B
+$$
+
+**Mnemonic:** "Break the bar, change the operator."
+NOT over AND → OR; NOT over OR → AND.
+
+<TreeLayout
+  client:visible
+  title="NOT(A AND B) = (NOT A) OR (NOT B)"
+  data={{
+    name: "NOT",
+    children: [
+      { name: "AND", children: [{ name: "A" }, { name: "B" }] }
+    ]
+  }}
+  height={220}
+/>
+
+## Visual Proof
+
+Verify Law 1 with a truth table:
+
+| $A$ | $B$ | $A \land B$ | $\lnot(A \land B)$ | $\lnot A$ | $\lnot B$ | $\lnot A \lor \lnot B$ |
+|-----|-----|-------------|-------------------|-----------|-----------|------------------------|
+| T   | T   | T           | **F**             | F         | F         | **F**                  |
+| T   | F   | F           | **T**             | F         | T         | **T**                  |
+| F   | T   | F           | **T**             | T         | F         | **T**                  |
+| F   | F   | F           | **T**             | T         | T         | **T**                  |
+
+Columns 4 and 7 are identical — the laws hold.
+
+## Code Refactoring Example
+
+```javascript
+// Before: hard to read
+if (!(user.isAdmin && user.isActive)) {
+  denyAccess();
+}
+
+// After: De Morgan's Law applied
+// !(A && B) === !A || !B
+if (!user.isAdmin || !user.isActive) {
+  denyAccess();
+}
+
+// Another example — filtering
+const inactive = users.filter(u => !(u.verified || u.premium));
+// Equivalent: neither verified nor premium
+const inactive2 = users.filter(u => !u.verified && !u.premium);
+```
+
+## Key Insights
+
+- De Morgan's generalizes to $n$ variables: $\lnot(A \land B \land C) = \lnot A \lor \lnot B \lor \lnot C$
+- Used in SQL: `NOT (a AND b)` → `NOT a OR NOT b`
+- Used in index optimization: negate compound predicates to use existing indexes
+- Essential for CNF/DNF transformations in SAT solvers
+
+## Common Mistakes
+
+1. **Forgetting to flip the operator** — $\lnot(A \land B) \neq \lnot A \land \lnot B$
+2. **Partial application** — you must distribute NOT to ALL terms
+3. **Not eliminating double negation** — $\lnot\lnot A = A$, simplify afterward
+
+## Practice
+
+Apply De Morgan's Law to simplify: `!(isError || isTimeout)`
+
+Expected result: `!isError && !isTimeout` — both must be false for the condition to hold.

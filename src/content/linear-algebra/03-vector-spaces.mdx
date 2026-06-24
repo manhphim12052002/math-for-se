@@ -1,0 +1,146 @@
+---
+title: "Vector Spaces"
+description: "Span, basis, linear independence, and subspaces — the abstract structure behind word embeddings and PCA"
+topic: "linear-algebra"
+subtopic: "vectors"
+order: 3
+difficulty: "intermediate"
+prerequisites: []
+estimatedMinutes: 25
+tags: ["vector-spaces", "basis", "linear-independence", "linear-algebra"]
+hook: "The 'space' your neural network learns to embed words into is a vector space"
+applicationAreas: ["word embeddings", "PCA", "SVD", "latent space models"]
+draft: false
+---
+
+import { VectorVisualizer } from '@/components/visualizations';
+
+## Why Engineers Care
+
+Word2Vec and BERT embed words into a high-dimensional vector space where directions carry meaning — "king" − "man" + "woman" ≈ "queen". PCA finds the axes (basis vectors) that capture the most variance in your data. Autoencoders learn a compressed latent space. All of these ideas rest on the concept of a **vector space** and its **basis**. Without this foundation, dimensionality reduction, embeddings, and latent variable models are black boxes.
+
+## Span & Basis
+
+The **span** of a set of vectors $\{\mathbf{v}_1, \mathbf{v}_2, \ldots, \mathbf{v}_k\}$ is all vectors reachable by linear combinations:
+
+$$\text{span}\{\mathbf{v}_1, \ldots, \mathbf{v}_k\} = \{ c_1\mathbf{v}_1 + c_2\mathbf{v}_2 + \cdots + c_k\mathbf{v}_k \mid c_i \in \mathbb{R} \}$$
+
+A **basis** is a set of vectors that:
+1. **Spans** the space — every vector in the space can be written as a linear combination of basis vectors
+2. Is **linearly independent** — no basis vector is redundant (can't be built from the others)
+
+The standard basis for $\mathbb{R}^3$ is $\{\hat{e}_1, \hat{e}_2, \hat{e}_3\} = \{(1,0,0), (0,1,0), (0,0,1)\}$, but infinitely many other bases exist. PCA finds a basis aligned with the directions of maximum data variance.
+
+<VectorVisualizer
+  client:visible
+  title="Basis Vectors Spanning R²"
+  vectors={[
+    { tip: [1, 0], label: "e₁", color: "#6366f1" },
+    { tip: [0, 1], label: "e₂", color: "#10b981" },
+    { tip: [3, 2], label: "3e₁+2e₂", color: "#ef4444" }
+  ]}
+  range={4}
+/>
+
+## Linear Independence
+
+Vectors $\mathbf{v}_1, \ldots, \mathbf{v}_k$ are **linearly independent** if the only solution to:
+
+$$c_1\mathbf{v}_1 + c_2\mathbf{v}_2 + \cdots + c_k\mathbf{v}_k = \mathbf{0}$$
+
+is $c_1 = c_2 = \cdots = c_k = 0$.
+
+If a non-trivial solution exists, the vectors are **linearly dependent** — at least one is redundant.
+
+**Practical implication:** If your ML features are linearly dependent (e.g., one is a scaled version of another), the model cannot distinguish their contributions. This causes multicollinearity — numerical instability and poor generalisation. Feature selection and PCA eliminate dependent features.
+
+Example: $(1, 2)$ and $(2, 4)$ are linearly dependent — the second is $2 \times$ the first. They only span a 1D line, not all of $\mathbb{R}^2$.
+
+## Subspaces
+
+A **subspace** $W$ of $\mathbb{R}^n$ is a subset closed under addition and scalar multiplication:
+1. $\mathbf{0} \in W$
+2. If $\mathbf{u}, \mathbf{v} \in W$, then $\mathbf{u} + \mathbf{v} \in W$
+3. If $\mathbf{v} \in W$ and $c \in \mathbb{R}$, then $c\mathbf{v} \in W$
+
+Common subspaces:
+- A line through the origin in $\mathbb{R}^2$ is a 1D subspace of $\mathbb{R}^2$
+- A plane through the origin in $\mathbb{R}^3$ is a 2D subspace of $\mathbb{R}^3$
+- The **column space** of a matrix $A$ is the span of its columns — this is the range of the linear transformation $A$ represents
+
+The **null space** of $A$ is all $\mathbf{x}$ such that $A\mathbf{x} = \mathbf{0}$ — vectors that the transformation collapses to zero.
+
+## Dimension
+
+The **dimension** of a vector space is the number of vectors in any basis for it. All bases of a given space have the same number of vectors.
+
+$$\dim(\mathbb{R}^n) = n$$
+
+For a word embedding model: if words are embedded in $\mathbb{R}^{300}$, the embedding space has dimension 300. PCA reduces this to a lower-dimensional subspace (say 50D) that still captures most of the structure.
+
+The **rank** of a matrix is the dimension of its column space — it tells you how many truly independent directions the matrix's transformation covers.
+
+## Code Example
+
+```javascript
+// Check linear independence via Gaussian elimination (row reduction)
+
+function isLinearlyIndependent(vectors) {
+  // Each vector is a row; reduce to row echelon form
+  const m = vectors.map(v => [...v]); // deep copy
+  const rows = m.length;
+  const cols = m[0].length;
+  let pivotRow = 0;
+
+  for (let col = 0; col < cols && pivotRow < rows; col++) {
+    // Find pivot in this column
+    let maxRow = pivotRow;
+    for (let r = pivotRow + 1; r < rows; r++) {
+      if (Math.abs(m[r][col]) > Math.abs(m[maxRow][col])) maxRow = r;
+    }
+    [m[pivotRow], m[maxRow]] = [m[maxRow], m[pivotRow]];
+
+    if (Math.abs(m[pivotRow][col]) < 1e-10) continue; // no pivot here
+
+    // Eliminate below
+    for (let r = pivotRow + 1; r < rows; r++) {
+      const factor = m[r][col] / m[pivotRow][col];
+      for (let c = col; c < cols; c++) {
+        m[r][c] -= factor * m[pivotRow][c];
+      }
+    }
+    pivotRow++;
+  }
+
+  // If number of pivots < number of vectors, they are dependent
+  return pivotRow === rows;
+}
+
+// Test: standard basis vectors (independent)
+console.log(isLinearlyIndependent([
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+])); // true
+
+// Test: dependent vectors (third = first + second)
+console.log(isLinearlyIndependent([
+  [1, 2, 3],
+  [4, 5, 6],
+  [5, 7, 9],
+])); // false — third row is sum of first two
+
+// Practical: check if ML features are independent
+const features = [
+  [1, 0, 2],   // feature A
+  [0, 1, 1],   // feature B
+  [2, 0, 4],   // feature C — suspicious, looks like 2 × feature A
+];
+console.log('Features independent:', isLinearlyIndependent(features)); // false
+```
+
+## Practice
+
+1. Are the vectors $(1, 2, 3)$, $(0, 1, 1)$, and $(1, 3, 4)$ linearly independent? Show your reasoning.
+2. What is the dimension of the subspace spanned by $(1, 0, 1)$ and $(0, 1, 1)$ in $\mathbb{R}^3$?
+3. In a word embedding space, you notice that the vector for "cat" can be written as $0.6 \cdot \text{"feline"} + 0.4 \cdot \text{"pet"}$. What does this say about linear independence of these three word vectors?

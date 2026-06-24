@@ -1,0 +1,123 @@
+---
+title: "Matrix Basics"
+description: "Matrices as grids of numbers: matrix-vector multiplication, transpose, identity, and 2D transforms in CSS and game engines"
+topic: "linear-algebra"
+subtopic: "matrices"
+order: 4
+difficulty: "beginner"
+prerequisites: []
+estimatedMinutes: 15
+tags: ["matrices", "linear-algebra", "transforms", "computer-graphics"]
+hook: "Every CSS transform (scale, rotate, translate) is a matrix applied to coordinates"
+applicationAreas: ["CSS transforms", "image processing", "game engines", "linear systems"]
+draft: false
+---
+
+import { MatrixTransformer } from '@/components/visualizations';
+
+## Why Engineers Care
+
+CSS `transform: rotate(45deg) scale(2)` compiles down to a 3×3 homogeneous matrix applied to every pixel coordinate. WebGL and game engines chain together model, view, and projection matrices to render 3D scenes. Convolutional neural networks apply kernel matrices to image patches. Solving a system of linear equations — balancing a circuit, fitting a line to data — is matrix operations. Matrices are the workhorse of computational math.
+
+## Matrix as a Grid of Numbers
+
+An $m \times n$ **matrix** has $m$ rows and $n$ columns:
+
+$$A = \begin{bmatrix} a_{11} & a_{12} & \cdots & a_{1n} \\ a_{21} & a_{22} & \cdots & a_{2n} \\ \vdots & \vdots & \ddots & \vdots \\ a_{m1} & a_{m2} & \cdots & a_{mn} \end{bmatrix}$$
+
+Element $a_{ij}$ is in row $i$, column $j$ (row-first indexing). A $3 \times 2$ matrix has 3 rows and 2 columns.
+
+**Geometric view:** an $m \times n$ matrix represents a linear transformation from $\mathbb{R}^n$ to $\mathbb{R}^m$. Each column tells you where the corresponding basis vector gets sent.
+
+## Matrix–Vector Multiplication
+
+Multiplying an $m \times n$ matrix $A$ by a vector $\mathbf{x} \in \mathbb{R}^n$ gives a vector in $\mathbb{R}^m$:
+
+$$A\mathbf{x} = \begin{bmatrix} \text{row}_1 \cdot \mathbf{x} \\ \text{row}_2 \cdot \mathbf{x} \\ \vdots \end{bmatrix}$$
+
+Each output component is the dot product of a row of $A$ with $\mathbf{x}$.
+
+Example — 2D rotation by $\theta = 90°$:
+
+$$R_{90} = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}, \quad R_{90} \begin{bmatrix} 1 \\ 0 \end{bmatrix} = \begin{bmatrix} 0 \\ 1 \end{bmatrix}$$
+
+The point $(1, 0)$ rotates to $(0, 1)$ — correct.
+
+<MatrixTransformer
+  client:visible
+  title="2D Matrix Transformation"
+/>
+
+## Transpose
+
+The **transpose** $A^T$ flips rows and columns: element $a_{ij}$ moves to position $j, i$.
+
+$$A = \begin{bmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \end{bmatrix} \implies A^T = \begin{bmatrix} 1 & 4 \\ 2 & 5 \\ 3 & 6 \end{bmatrix}$$
+
+Properties: $(A^T)^T = A$, $(AB)^T = B^T A^T$.
+
+A **symmetric matrix** satisfies $A = A^T$ — covariance matrices in statistics are always symmetric.
+
+## Identity Matrix
+
+The $n \times n$ **identity matrix** $I_n$ has 1s on the diagonal and 0s elsewhere:
+
+$$I_3 = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
+
+It is the matrix equivalent of the number 1: $AI = IA = A$ for any compatible matrix $A$. Multiplying any vector by $I$ leaves it unchanged.
+
+## Code Example
+
+```javascript
+// Matrix operations for 2D transforms
+
+// Represent a matrix as a flat array, row-major order
+// mat2x2: [a, b, c, d] represents [[a, b], [c, d]]
+
+function matVecMul2x2(mat, vec) {
+  // mat = [a, b, c, d], vec = [x, y]
+  const [a, b, c, d] = mat;
+  const [x, y] = vec;
+  return [a * x + b * y, c * x + d * y];
+}
+
+// 2D rotation matrix for angle theta (radians)
+function rotation2D(theta) {
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  return [cos, -sin, sin, cos];
+}
+
+// 2D uniform scale matrix
+function scale2D(sx, sy) {
+  return [sx, 0, 0, sy];
+}
+
+// Transpose a 2x2 matrix
+function transpose2x2([a, b, c, d]) {
+  return [a, c, b, d];
+}
+
+// Demo: rotate a point 45 degrees
+const point = [1, 0];
+const rot45 = rotation2D(Math.PI / 4);
+const rotated = matVecMul2x2(rot45, point);
+console.log('Rotated (1,0) by 45°:', rotated.map(v => +v.toFixed(4)));
+// [0.7071, 0.7071] — correct: 45° angle from x-axis
+
+// Scale point by (2, 3)
+const scaled = matVecMul2x2(scale2D(2, 3), point);
+console.log('Scaled (1,0) by (2,3):', scaled); // [2, 0]
+
+// CSS matrix() uses a 2D homogeneous matrix internally:
+// matrix(a, b, c, d, tx, ty) — a,b,c,d is 2x2 linear part, tx/ty is translation
+// rotate(45deg) → matrix(0.707, 0.707, -0.707, 0.707, 0, 0)
+console.log('CSS rotate(45deg) matrix values:',
+  rotation2D(Math.PI / 4).map(v => +v.toFixed(3)));
+```
+
+## Practice
+
+1. Compute $A\mathbf{x}$ for $A = \begin{bmatrix} 2 & 0 \\ -1 & 3 \end{bmatrix}$ and $\mathbf{x} = \begin{bmatrix} 4 \\ 1 \end{bmatrix}$.
+2. What is $(A^T)^T$ for any matrix $A$? Why?
+3. A CSS transform `scale(3) rotate(30deg)` needs to be represented as a single matrix. What size matrix do you need, and why must you use homogeneous coordinates to include translation?

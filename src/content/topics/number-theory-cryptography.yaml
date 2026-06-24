@@ -1,0 +1,13 @@
+title: Number Theory & Cryptography
+description: Prime numbers, modular arithmetic, and cryptographic algorithms for secure systems
+icon: "🔐"
+order: 6
+color: "#0ea5e9"
+estimatedHours: 10
+subtopics:
+  - slug: number-theory
+    title: Number Theory
+    conceptCount: 3
+  - slug: cryptography
+    title: Cryptographic Algorithms
+    conceptCount: 3
